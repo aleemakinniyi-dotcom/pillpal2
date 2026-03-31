@@ -1,0 +1,131 @@
+import 'dart:typed_data';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/user_profile.dart';
+
+class AuthService {
+  final SupabaseClient _supabase = Supabase.instance.client;
+
+  User? get currentUser => _supabase.auth.currentUser;
+  String? get currentUserId => currentUser?.id;
+  bool get isEmailVerified => currentUser?.emailConfirmedAt != null;
+
+  Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
+
+  Future<AuthResponse> signUp({
+    required String email,
+    required String password,
+    required String name,
+  }) async {
+    return await _supabase.auth.signUp(
+      email: email,
+      password: password,
+      data: {'name': name},
+    );
+  }
+
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final response = await _supabase.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
+    return response;
+  }
+
+  Future<void> signOut() async {
+    await _supabase.auth.signOut();
+  }
+
+  Future<void> resetPassword(String email) async {
+    await _supabase.auth.resetPasswordForEmail(
+      email,
+      redirectTo: null,
+    );
+  }
+
+  Future<AuthResponse> verifyOtp({
+    required String email,
+    required String token,
+    required OtpType type,
+  }) async {
+    return await _supabase.auth.verifyOTP(
+      email: email,
+      token: token,
+      type: type,
+    );
+  }
+
+  Future<void> updatePassword(String newPassword) async {
+    await _supabase.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
+  }
+
+  Future<void> resendVerificationEmail(String email) async {
+    await _supabase.auth.resend(
+      type: OtpType.signup,
+      email: email,
+    );
+  }
+
+  Future<UserProfile?> getUserProfile(String userId) async {
+    try {
+      final response = await _supabase
+          .from('user_profiles')
+          .select()
+          .eq('id', userId)
+          .single();
+      return UserProfile.fromJson(response);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> createUserProfile(UserProfile profile) async {
+    await _supabase.from('user_profiles').insert(profile.toJson());
+  }
+
+  Future<void> updateUserProfile(UserProfile profile) async {
+    await _supabase
+        .from('user_profiles')
+        .update(profile.toJson())
+        .eq('id', profile.id);
+  }
+
+  /// Upload avatar image bytes to Supabase Storage and save URL to profile.
+  Future<String> uploadAvatar(String userId, Uint8List bytes, String ext) async {
+    final path = '$userId/avatar.$ext';
+    await _supabase.storage
+        .from('avatars')
+        .uploadBinary(path, bytes,
+            fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'));
+    final url = _supabase.storage.from('avatars').getPublicUrl(path);
+    return url;
+  }
+
+  // ── Cloud backup ──────────────────────────────────────────────────────
+
+  /// Saves a JSON backup string to the backup column in user_profiles.
+  Future<void> saveCloudBackup(String userId, String jsonBackup) async {
+    await _supabase
+        .from('user_profiles')
+        .update({'backup': jsonBackup})
+        .eq('id', userId);
+  }
+
+  /// Fetches the backup JSON string from Supabase.
+  Future<String?> fetchCloudBackup(String userId) async {
+    try {
+      final row = await _supabase
+          .from('user_profiles')
+          .select('backup')
+          .eq('id', userId)
+          .single();
+      return row['backup'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+}

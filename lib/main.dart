@@ -1,0 +1,216 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/theme/app_theme.dart';
+import 'screens/login_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/profile_setup_screen.dart';
+import 'services/auth_service.dart';
+import 'services/database_service.dart';
+import 'services/notification_service.dart';
+import 'models/medication_log.dart';
+import 'models/user_profile.dart';
+
+/// Global navigator key — used by notification tap handlers to navigate
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+/// Global theme mode notifier — read/written from settings screen
+final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(
+  ThemeMode.system,
+);
+
+/// Background notification handler — must be top-level, runs in its own isolate.
+/// Handles action buttons (Mark as Taken, Snooze) when the app is not in foreground.
+@pragma('vm:entry-point')
+void onBackgroundNotificationResponse(NotificationResponse response) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Restore saved reminder style so snooze uses correct alarm/notification mode.
+  final prefs = await SharedPreferences.getInstance();
+  final saved = prefs.getString('reminder_style') ?? 'notification';
+  NotificationService.instance.reminderStyle = saved == 'alarm'
+      ? ReminderStyle.alarm
+      : ReminderStyle.notification;
+  await _handleNotificationAction(response);
+}
+
+/// Shared logic for foreground + background notification responses.
+Future<void> _handleNotificationAction(NotificationResponse response) async {
+  final payload = response.payload; // medicationId|medicationName|dosage|type
+
+  if (response.actionId == 'mark_taken' && payload != null) {
+    final parts = payload.split('|');
+    if (parts.length >= 4) {
+      final medicationId = parts[0];
+      final medicationName = parts[1];
+      try {
+        // Guard: Supabase.initialize throws if already initialized
+        await Supabase.initialize(
+          url: 'https://litaznfqrralwjcjqjnq.supabase.co',
+          anonKey: 'sb_publishable_s1fPvYmUS6G_yGM-4642mg_0aCHTRZo',
+        );
+      } catch (_) {
+        // Already initialized — this is expected in the foreground case
+      }
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId != null) {
+        final now = DateTime.now();
+        final log = MedicationLog(
+          id: '${medicationId}_${now.millisecondsSinceEpoch}',
+          userId: userId,
+          medicationId: medicationId,
+          medicationName: medicationName,
+          scheduledTime: now,
+          takenTime: now,
+          status: 'taken',
+          createdAt: now,
+        );
+        await DatabaseService.instance.saveMedicationLog(log);
+      }
+    }
+  } else if (response.actionId == 'snooze' && payload != null) {
+    // Reschedule the same notification 10 minutes from now
+    if (payload.split('|').length >= 4) {
+      await NotificationService.instance.snoozeFromPayload(payload);
+    }
+  }
+  // Body tap — navigation is handled in foreground via navigatorKey
+}
+
+Future<void> _loadSavedReminderStyle() async {
+  final prefs = await SharedPreferences.getInstance();
+  final saved = prefs.getString('reminder_style') ?? 'notification';
+  NotificationService.instance.reminderStyle = saved == 'alarm'
+      ? ReminderStyle.alarm
+      : ReminderStyle.notification;
+}
+
+Future<void> _loadSavedTheme() async {
+  final prefs = await SharedPreferences.getInstance();
+  final saved = prefs.getString('theme_mode') ?? 'system';
+  switch (saved) {
+    case 'dark':
+      themeModeNotifier.value = ThemeMode.dark;
+      break;
+    case 'light':
+      themeModeNotifier.value = ThemeMode.light;
+      break;
+    default:
+      themeModeNotifier.value = ThemeMode.system;
+  }
+}
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: 'https://litaznfqrralwjcjqjnq.supabase.co',
+    anonKey: 'sb_publishable_s1fPvYmUS6G_yGM-4642mg_0aCHTRZo',
+  );
+
+  await _loadSavedTheme();
+  await _loadSavedReminderStyle();
+
+  // Init notifications once at startup (sets correct device timezone)
+  await NotificationService.instance.init(
+    onForegroundResponse: (response) async {
+      await _handleNotificationAction(response);
+      // Body tap — bring app to HomeScreen
+      if (response.actionId == null) {
+        navigatorKey.currentState?.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          (route) => false,
+        );
+      }
+    },
+    onBackgroundResponse: onBackgroundNotificationResponse,
+  );
+  await NotificationService.instance.requestPermissions();
+
+  runApp(const PillPalApp());
+}
+
+class PillPalApp extends StatelessWidget {
+  const PillPalApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeModeNotifier,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: 'PillPal',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: navigatorKey,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          home: const AuthGate(),
+        );
+      },
+    );
+  }
+}
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  final _authService = AuthService();
+  // Cache the profile future so it isn't recreated on every rebuild
+  Future<UserProfile?>? _profileFuture;
+  String? _lastUserId;
+
+  Future<UserProfile?> _getProfileFor(String userId) {
+    if (_profileFuture == null || _lastUserId != userId) {
+      _lastUserId = userId;
+      _profileFuture = _authService.getUserProfile(userId);
+    }
+    return _profileFuture!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: _authService.authStateChanges,
+      builder: (context, snapshot) {
+        if (snapshot.hasData) {
+          final session = snapshot.data!.session;
+          if (session != null) {
+            final user = session.user;
+
+            if (user.emailConfirmedAt != null) {
+              return FutureBuilder<UserProfile?>(
+                future: _getProfileFor(user.id),
+                builder: (context, profileSnapshot) {
+                  if (profileSnapshot.connectionState ==
+                      ConnectionState.waiting) {
+                    return const Scaffold(
+                      body: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+
+                  if (profileSnapshot.hasData && profileSnapshot.data != null) {
+                    return const HomeScreen();
+                  } else {
+                    return ProfileSetupScreen(
+                      userId: user.id,
+                      name: user.userMetadata?['name'] ?? '',
+                      email: user.email ?? '',
+                    );
+                  }
+                },
+              );
+            }
+          }
+        }
+
+        return const LoginScreen();
+      },
+    );
+  }
+}

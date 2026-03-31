@@ -1,0 +1,47 @@
+name: pillpal
+description: Smart Medical Reminders and Adherence Tracking
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  cupertino_icons: ^1.0.2
+  supabase_flutter: ^2.0.0
+  sqflite: ^2.3.0
+  shared_preferences: ^2.2.2
+  intl: ^0.20.2
+  flutter_local_notifications: ^21.0.0
+  timezone: ^0.11.0
+  permission_handler: ^12.0.1
+  image_picker: ^1.0.5
+  flutter_svg: ^2.0.9
+  google_fonts: ^8.0.2
+  fl_chart: ^1.2.0
+  table_calendar: ^3.0.9
+  path: ^1.8.3
+  flutter_timezone: ^5.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.5
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/ic_launcher.png"  # update path to your icon
+
+flutter_native_splash:
+  color: "#ffffff"
+  android: true
+  ios: true
