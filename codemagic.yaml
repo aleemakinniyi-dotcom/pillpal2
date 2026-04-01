@@ -13,33 +13,16 @@ workflows:
       flutter: stable
       xcode: latest
     scripts:
-      - name: Get Flutter packages
-        script: flutter pub get
-
-      - name: Build unsigned iOS IPA
-        script: |
-          # Build unsigned Runner.app
-          flutter build ios --release --no-codesign
-
-          # Package into unsigned IPA using Payload method
-          mkdir -p Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          
-          # Create IPA (no compression to preserve structure)
-          cd Payload
-          zip -r -y ../Runner.ipa *
-          cd ..
-          
-          # Place in Codemagic's expected artifacts location
-          mkdir -p build/ios/ipa
-          mv Runner.ipa build/ios/ipa/
-          
-          # Cleanup
-          rm -rf Payload
-
+      - flutter pub get
+      - |
+        flutter build ios --release --no-codesign
+        mkdir -p Payload
+        cp -R build/ios/iphoneos/Runner.app Payload/
+        cd Payload
+        zip -r -y ../Runner.ipa *
+        cd ..
+        mkdir -p build/ios/ipa
+        mv Runner.ipa build/ios/ipa/Runner.ipa
+        rm -rf Payload
     artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log   # Optional: useful for debugging
-
-    publishing:
-      # Add email notification or other publishers here if desired
+      - build/ios/ipa/Runner.ipa
