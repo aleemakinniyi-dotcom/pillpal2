@@ -24,7 +24,7 @@ class DatabaseService {
 
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -57,6 +57,11 @@ class DatabaseService {
         await db.execute('ALTER TABLE user_profile ADD COLUMN clinic TEXT');
       } catch (_) {}
     }
+    if (oldVersion < 5) {
+      try {
+        await db.execute('ALTER TABLE user_profile ADD COLUMN username TEXT');
+      } catch (_) {}
+    }
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -65,6 +70,7 @@ class DatabaseService {
         id TEXT PRIMARY KEY,
         email TEXT NOT NULL,
         name TEXT NOT NULL,
+        username TEXT,
         role TEXT NOT NULL DEFAULT 'patient',
         age INTEGER,
         medical_conditions TEXT,

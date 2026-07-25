@@ -89,8 +89,14 @@ class AuthService {
     }
   }
 
-  Future<void> createUserProfile(UserProfile profile) async {
-    await _supabase.from('user_profiles').insert(profile.toJson());
+  /// Inserts the profile and returns the stored row, which carries the
+  /// server-generated unique username.
+  Future<UserProfile> createUserProfile(UserProfile profile) async {
+    final data = profile.toJson();
+    if (data['username'] == null) data.remove('username');
+    final row =
+        await _supabase.from('user_profiles').insert(data).select().single();
+    return UserProfile.fromJson(row);
   }
 
   Future<void> updateUserProfile(UserProfile profile) async {

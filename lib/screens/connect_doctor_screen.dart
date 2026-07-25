@@ -160,7 +160,14 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
 
   Widget _buildMyDoctorsList() {
     final active = _myConnections.where((c) => c.status == 'active').toList();
-    final pending = _myConnections.where((c) => c.status == 'pending').toList();
+    // Requests this patient sent: waiting on the doctor.
+    final pending = _myConnections
+        .where((c) => c.status == 'pending' && c.initiatedBy == 'patient')
+        .toList();
+    // Requests a doctor sent to this patient: the patient acts on these.
+    final incoming = _myConnections
+        .where((c) => c.status == 'pending' && c.initiatedBy == 'doctor')
+        .toList();
     final declined =
         _myConnections.where((c) => c.status == 'declined').toList();
     final endedByDoctor =
@@ -168,6 +175,7 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
 
     if (active.isEmpty &&
         pending.isEmpty &&
+        incoming.isEmpty &&
         declined.isEmpty &&
         endedByDoctor.isEmpty) {
       return Center(
@@ -201,6 +209,13 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (incoming.isNotEmpty) ...[
+          Text('Requests for You',
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          ...incoming.map((c) => _buildIncomingTile(c)),
+          const SizedBox(height: 16),
+        ],
         if (pending.isNotEmpty) ...[
           Text('Pending', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
@@ -225,6 +240,88 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
           ...endedByDoctor.map((c) => _buildEndedTile(c)),
         ],
       ],
+    );
+  }
+
+  /// A doctor asked to connect: the patient decides. Nothing is shared
+  /// until they accept.
+  Widget _buildIncomingTile(DoctorPatientConnection conn) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                  child: Text(
+                    (conn.doctorName ?? '?')[0].toUpperCase(),
+                    style: const TextStyle(
+                        color: AppTheme.primaryBlue,
+                        fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Dr. ${conn.doctorName ?? "Unknown"}',
+                          style: Theme.of(context).textTheme.titleSmall),
+                      Text(
+                        conn.doctorSpecialty ??
+                            'wants to add you as a patient',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'If you accept, this doctor can see your medications and '
+              'adherence history. You can disconnect at any time.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppTheme.subtleGrey),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () async {
+                    await _service.updateConnectionStatus(conn.id, 'declined');
+                    await _loadConnections();
+                  },
+                  style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.accentCoral),
+                  child: const Text('Decline'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await _service.updateConnectionStatus(conn.id, 'active');
+                    await _loadConnections();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(
+                            'Connected to Dr. ${conn.doctorName ?? "your doctor"}.'),
+                        backgroundColor: AppTheme.successGreen,
+                      ));
+                    }
+                  },
+                  child: const Text('Accept'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 

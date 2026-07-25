@@ -119,7 +119,14 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   Widget build(BuildContext context) {
     final unread = _notifications.where((n) => !n.read).toList();
     final active = _connections.where((c) => c.status == 'active').toList();
-    final pending = _connections.where((c) => c.status == 'pending').toList();
+    // Requests the patient sent to this doctor: the doctor acts on these.
+    final pending = _connections
+        .where((c) => c.status == 'pending' && c.initiatedBy == 'patient')
+        .toList();
+    // Requests this doctor sent: waiting on the patient.
+    final awaitingPatient = _connections
+        .where((c) => c.status == 'pending' && c.initiatedBy == 'doctor')
+        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -168,6 +175,12 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showAddPatientDialog,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add Patient'),
+        backgroundColor: AppTheme.primaryBlue,
+      ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -197,6 +210,27 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                         .map((a) => _buildAppointmentCard(a)),
                     const SizedBox(height: 24),
                   ],
+                  if (awaitingPatient.isNotEmpty) ...[
+                    Text('Awaiting Patient Approval',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    ...awaitingPatient.map((c) => Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                                child: Icon(Icons.hourglass_top_outlined)),
+                            title: Text(c.patientName ?? 'Patient'),
+                            subtitle: Text(c.patientUsername != null
+                                ? '@${c.patientUsername}'
+                                : 'Waiting for approval'),
+                            trailing: const Icon(Icons.access_time,
+                                color: AppTheme.warningAmber),
+                          ),
+                        )),
+                    const SizedBox(height: 24),
+                  ],
                   Text('Active Patients',
                       style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 12),
@@ -204,6 +238,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                     _buildEmpty()
                   else
                     ...active.map((c) => _buildPatientCard(c)),
+                  const SizedBox(height: 80),
                 ],
               ),
             ),
@@ -268,6 +303,152 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         ),
       ),
     );
+  }
+
+  /// Look a patient up by their exact username and send them a request.
+  /// Exact match only: doctors cannot browse or enumerate patients.
+  Future<void> _showAddPatientDialog() async {
+    final controller = TextEditingController();
+    Map<String, dynamic>? result;
+    bool searched = false;
+    bool busy = false;
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Add Patient'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Ask your patient for their PillPal username, then enter it '
+                  'exactly below. They will be asked to approve the request.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    labelText: 'Username',
+                    prefixText: '@',
+                    prefixIcon: Icon(Icons.alternate_email),
+                  ),
+                  onChanged: (_) {
+                    if (searched) setDialogState(() => searched = false);
+                  },
+                ),
+                const SizedBox(height: 16),
+                if (busy)
+                  const Center(child: CircularProgressIndicator())
+                else if (searched && result == null)
+                  Row(
+                    children: [
+                      const Icon(Icons.search_off,
+                          size: 18, color: AppTheme.subtleGrey),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('No patient found with that username.',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ),
+                    ],
+                  )
+                else if (result != null)
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            AppTheme.primaryBlue.withValues(alpha: 0.12),
+                        child: Text(
+                          (result!['name'] as String? ?? '?')[0].toUpperCase(),
+                          style: const TextStyle(
+                              color: AppTheme.primaryBlue,
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      title: Text(result!['name'] as String? ?? 'Patient'),
+                      subtitle: Text('@${result!['username']}'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            if (result == null)
+              ElevatedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        if (controller.text.trim().isEmpty) return;
+                        setDialogState(() => busy = true);
+                        try {
+                          final found = await _service
+                              .findPatientByUsername(controller.text);
+                          setDialogState(() {
+                            result = found;
+                            searched = true;
+                            busy = false;
+                          });
+                        } catch (e) {
+                          setDialogState(() {
+                            busy = false;
+                            searched = true;
+                            result = null;
+                          });
+                        }
+                      },
+                child: const Text('Search'),
+              )
+            else
+              ElevatedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setDialogState(() => busy = true);
+                        try {
+                          await _service.requestConnectionToPatient(
+                              result!['id'] as String);
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          await _load();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(const SnackBar(
+                              content: Text(
+                                  'Request sent. The patient must approve it '
+                                  'before you can see their data.'),
+                              backgroundColor: AppTheme.successGreen,
+                            ));
+                          }
+                        } catch (e) {
+                          setDialogState(() => busy = false);
+                          if (dialogContext.mounted) {
+                            ScaffoldMessenger.of(dialogContext)
+                                .showSnackBar(SnackBar(
+                              content: Text(ErrorHelper.friendly(e)),
+                              backgroundColor: AppTheme.accentCoral,
+                            ));
+                          }
+                        }
+                      },
+                child: const Text('Send Request'),
+              ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
   }
 
   Future<void> _resolveRefill(RefillRequest request, String status) async {

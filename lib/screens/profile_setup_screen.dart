@@ -63,8 +63,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         createdAt: now,
         updatedAt: now,
       );
-      await _authService.createUserProfile(minimal);
-      await _dbService.saveUserProfile(minimal);
+      final saved = await _authService.createUserProfile(minimal);
+      await _dbService.saveUserProfile(saved);
     } catch (_) {
       // Best-effort — if save fails the user can still continue and
       // will be prompted again on next cold start, which is acceptable.
@@ -116,8 +116,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       );
 
       // Save to Supabase AND local DB
-      await _authService.createUserProfile(profile);
-      await _dbService.saveUserProfile(profile);
+      final saved = await _authService.createUserProfile(profile);
+      await _dbService.saveUserProfile(saved);
 
       if (mounted) {
         // Fresh AuthGate: routes doctors to their dashboard, patients to

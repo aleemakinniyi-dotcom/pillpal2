@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/theme/app_theme.dart';
@@ -167,6 +168,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         TextEditingController(text: _userProfile!.emergencyContact ?? '');
     final phoneController = TextEditingController(
         text: _userProfile!.emergencyContactPhone ?? '');
+    final usernameController =
+        TextEditingController(text: _userProfile!.username ?? '');
     final specialtyController =
         TextEditingController(text: _userProfile!.specialty ?? '');
     final clinicController =
@@ -214,6 +217,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       labelText: 'Name',
                       prefixIcon: Icon(Icons.person_outline),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: usernameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Username',
+                      prefixText: '@',
+                      prefixIcon: Icon(Icons.alternate_email),
+                      helperText: 'How doctors find you. Must be unique.',
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'[a-zA-Z0-9._-]')),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -295,6 +312,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   id: _userProfile!.id,
                                   email: _userProfile!.email,
                                   role: _userProfile!.role,
+                                  username:
+                                      usernameController.text.trim().isNotEmpty
+                                          ? usernameController.text
+                                              .trim()
+                                              .toLowerCase()
+                                          : _userProfile!.username,
                                   avatarUrl: _userProfile!.avatarUrl,
                                   createdAt: _userProfile!.createdAt,
                                   name: nameController.text.trim(),
@@ -326,9 +349,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       : null,
                                   updatedAt: DateTime.now(),
                                 );
-                                await _dbService
-                                    .updateUserProfile(updatedProfile);
+                                // Remote first: it enforces username
+                                // uniqueness, so a rejected change never
+                                // reaches the local copy.
                                 await _authService
+                                    .updateUserProfile(updatedProfile);
+                                await _dbService
                                     .updateUserProfile(updatedProfile);
                                 setState(
                                     () => _userProfile = updatedProfile);
@@ -634,6 +660,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall),
+                                  if (_userProfile?.username != null) ...[
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Text('@${_userProfile!.username}',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                    color:
+                                                        AppTheme.primaryBlue,
+                                                    fontWeight:
+                                                        FontWeight.w600)),
+                                        const SizedBox(width: 6),
+                                        InkWell(
+                                          onTap: () {
+                                            Clipboard.setData(ClipboardData(
+                                                text:
+                                                    _userProfile!.username!));
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(const SnackBar(
+                                              content: Text(
+                                                  'Username copied. Share it '
+                                                  'with your doctor.'),
+                                              duration: Duration(seconds: 2),
+                                            ));
+                                          },
+                                          child: const Icon(Icons.copy,
+                                              size: 14,
+                                              color: AppTheme.subtleGrey),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

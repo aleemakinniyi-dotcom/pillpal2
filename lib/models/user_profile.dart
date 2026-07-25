@@ -2,6 +2,7 @@ class UserProfile {
   final String id;
   final String email;
   final String name;
+  final String? username; // unique handle; generated server-side if absent
   final String role; // 'patient' | 'doctor'
   final int? age;
   final String? medicalConditions;
@@ -20,6 +21,7 @@ class UserProfile {
     required this.id,
     required this.email,
     required this.name,
+    this.username,
     this.role = 'patient',
     this.age,
     this.medicalConditions,
@@ -38,6 +40,7 @@ class UserProfile {
       'id': id,
       'email': email,
       'name': name,
+      'username': username,
       'role': role,
       'age': age,
       'medical_conditions': medicalConditions,
@@ -57,6 +60,7 @@ class UserProfile {
       id: json['id'] as String,
       email: json['email'] as String,
       name: json['name'] as String,
+      username: json['username'] as String?,
       role: json['role'] as String? ?? 'patient',
       age: json['age'] as int?,
       medicalConditions: json['medical_conditions'] as String?,
@@ -75,6 +79,7 @@ class UserProfile {
     String? id,
     String? email,
     String? name,
+    String? username,
     String? role,
     int? age,
     String? medicalConditions,
@@ -91,6 +96,7 @@ class UserProfile {
       id: id ?? this.id,
       email: email ?? this.email,
       name: name ?? this.name,
+      username: username ?? this.username,
       role: role ?? this.role,
       age: age ?? this.age,
       medicalConditions: medicalConditions ?? this.medicalConditions,

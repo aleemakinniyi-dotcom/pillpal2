@@ -34,6 +34,15 @@ class ErrorHelper {
     if (msg.contains('not found') || msg.contains('no rows')) {
       return 'The requested data could not be found.';
     }
+    if (msg.contains('already connected') ||
+        msg.contains('already pending')) {
+      // Our own guard messages are already user-facing
+      return error.toString().replaceFirst('Exception: ', '');
+    }
+    if (msg.contains('user_profiles_username_key') ||
+        (msg.contains('username') && msg.contains('duplicate'))) {
+      return 'That username is already taken. Please choose another.';
+    }
     if (msg.contains('duplicate') || msg.contains('unique') || msg.contains('already exists')) {
       return 'This record already exists.';
     }

@@ -34,8 +34,54 @@ class DoctorPatientService {
       'doctor_id': doctorId,
       'patient_id': patientId,
       'status': 'pending',
+      'initiated_by': 'patient',
       'updated_at': DateTime.now().toIso8601String(),
     }, onConflict: 'doctor_id,patient_id');
+  }
+
+  /// Looks up a patient by their exact username. Returns null when there
+  /// is no match. Backed by a SECURITY DEFINER function that only ever
+  /// returns a single exact match to a doctor, so patients cannot be
+  /// enumerated by browsing or partial search.
+  Future<Map<String, dynamic>?> findPatientByUsername(String username) async {
+    final rows = await _db.rpc('find_patient_by_username',
+        params: {'p_username': username.trim()});
+    final list = (rows as List?) ?? [];
+    return list.isEmpty ? null : list.first as Map<String, dynamic>;
+  }
+
+  /// Doctor requests a connection to a patient they looked up by username.
+  /// The patient must still accept before any data is shared.
+  Future<void> requestConnectionToPatient(String patientId) async {
+    final doctorId = _db.auth.currentUser!.id;
+    final existing = await _db
+        .from('doctor_patient_connections')
+        .select('id, status')
+        .eq('doctor_id', doctorId)
+        .eq('patient_id', patientId)
+        .maybeSingle();
+
+    if (existing == null) {
+      await _db.from('doctor_patient_connections').insert({
+        'doctor_id': doctorId,
+        'patient_id': patientId,
+        'status': 'pending',
+        'initiated_by': 'doctor',
+      });
+      return;
+    }
+    if (existing['status'] == 'active') {
+      throw Exception('You are already connected to this patient.');
+    }
+    if (existing['status'] == 'pending') {
+      throw Exception('A request for this patient is already pending.');
+    }
+    // Re-open a previously declined or removed connection
+    await _db.from('doctor_patient_connections').update({
+      'status': 'pending',
+      'initiated_by': 'doctor',
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', existing['id'] as String);
   }
 
   /// Doctor accepts or removes a connection.
@@ -71,7 +117,7 @@ class DoctorPatientService {
     final userId = _db.auth.currentUser!.id;
     final rows = await _db
         .from('doctor_patient_connections')
-        .select('*, patient:user_profiles!patient_id(name, email)')
+        .select('*, patient:user_profiles!patient_id(name, email, username)')
         .eq('doctor_id', userId)
         .neq('status', 'removed')
         .order('created_at');
