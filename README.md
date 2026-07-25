@@ -246,6 +246,7 @@ create table public.user_profiles (
 - Doctors control which patient alerts they see via a dedicated **Patient Alerts** section in Settings (low stock, missed doses); preferences are stored on-device and filter the dashboard alert feed.
 - Doctors see **per-patient adherence stats**: 30-day adherence rate, current streak, missed-dose count, and a recent activity feed, powered by a synced copy of the patient's medication logs.
 - Declined connection requests are shown to the patient with the option to re-request or dismiss.
+- When a doctor removes a patient, the patient sees the connection under an **Ended** section (with reconnect/dismiss options) instead of the doctor silently disappearing; access to the patient's data is revoked server-side the moment the connection ends.
 - All cross-user access is enforced server-side with PostgreSQL Row Level Security: a doctor can only read data of patients with an active connection, and patients control connections entirely.
 
 ### 7.8 Auth Flow Hardening

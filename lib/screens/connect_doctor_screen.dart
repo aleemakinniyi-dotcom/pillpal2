@@ -160,8 +160,13 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
     final pending = _myConnections.where((c) => c.status == 'pending').toList();
     final declined =
         _myConnections.where((c) => c.status == 'declined').toList();
+    final endedByDoctor =
+        _myConnections.where((c) => c.status == 'removed_by_doctor').toList();
 
-    if (active.isEmpty && pending.isEmpty && declined.isEmpty) {
+    if (active.isEmpty &&
+        pending.isEmpty &&
+        declined.isEmpty &&
+        endedByDoctor.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -209,8 +214,61 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
           Text('Declined', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           ...declined.map((c) => _buildDeclinedTile(c)),
+          const SizedBox(height: 16),
+        ],
+        if (endedByDoctor.isNotEmpty) ...[
+          Text('Ended', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          ...endedByDoctor.map((c) => _buildEndedTile(c)),
         ],
       ],
+    );
+  }
+
+  Widget _buildEndedTile(DoctorPatientConnection conn) {
+    return Card(
+      elevation: 1,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: AppTheme.subtleGrey.withValues(alpha: 0.15),
+          child: Text(
+            (conn.doctorName ?? '?')[0].toUpperCase(),
+            style: const TextStyle(
+                color: AppTheme.subtleGrey, fontWeight: FontWeight.bold),
+          ),
+        ),
+        title: Text('Dr. ${conn.doctorName ?? "Unknown"}'),
+        subtitle: const Text('Connection ended by doctor'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              onPressed: () async {
+                await _service.requestConnection(conn.doctorId);
+                await _loadConnections();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Reconnection request sent.'),
+                    backgroundColor: AppTheme.successGreen,
+                  ));
+                }
+              },
+              child: const Text('Reconnect'),
+            ),
+            IconButton(
+              tooltip: 'Dismiss',
+              icon: const Icon(Icons.close,
+                  size: 18, color: AppTheme.subtleGrey),
+              onPressed: () async {
+                await _service.removeConnection(conn.id);
+                await _loadConnections();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 

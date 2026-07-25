@@ -78,7 +78,10 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _service.updateConnectionStatus(widget.connection.id, 'removed');
+    // 'removed_by_doctor' (not 'removed') so the patient is informed
+    // instead of the doctor silently vanishing from their list.
+    await _service.updateConnectionStatus(
+        widget.connection.id, 'removed_by_doctor');
     if (mounted) Navigator.of(context).pop();
   }
 
