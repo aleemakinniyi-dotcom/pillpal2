@@ -197,7 +197,6 @@ class _AdherenceTrackingScreenState
   Widget _buildStatCard(
       String title, String value, IconData icon, Color color) {
     return Card(
-      elevation: 2,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
@@ -222,7 +221,6 @@ class _AdherenceTrackingScreenState
     final axisColor = isDark ? Colors.white54 : AppTheme.subtleGrey;
 
     return Card(
-      elevation: 2,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
@@ -302,7 +300,6 @@ class _AdherenceTrackingScreenState
 
   Widget _buildCalendar() {
     return Card(
-      elevation: 2,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
@@ -344,7 +341,6 @@ class _AdherenceTrackingScreenState
     final dayLogs = _logsByDate[normalizedDay] ?? [];
 
     return Card(
-      elevation: 2,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(

@@ -270,7 +270,6 @@ class _MedicationsListScreenState extends State<MedicationsListScreen> {
     }
 
     return Card(
-      elevation: 2,
       margin: const EdgeInsets.only(bottom: 12),
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

@@ -167,7 +167,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 children: [
                   // Role picker
                   Card(
-                    elevation: 2,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                     child: Padding(
@@ -206,7 +205,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   const SizedBox(height: 16),
                   if (_role == 'doctor') ...[
                     Card(
-                      elevation: 2,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16)),
                       child: Padding(
@@ -265,7 +263,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ),
                   const SizedBox(height: 32),
                   Card(
-                    elevation: 2,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                     child: Padding(
@@ -322,7 +319,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ),
                   const SizedBox(height: 16),
                   Card(
-                    elevation: 2,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                     child: Padding(

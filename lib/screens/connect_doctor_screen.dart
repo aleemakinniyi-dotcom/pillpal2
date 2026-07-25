@@ -227,7 +227,6 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
 
   Widget _buildEndedTile(DoctorPatientConnection conn) {
     return Card(
-      elevation: 1,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
@@ -274,7 +273,6 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
 
   Widget _buildDeclinedTile(DoctorPatientConnection conn) {
     return Card(
-      elevation: 1,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
@@ -321,7 +319,6 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
   Widget _buildConnectionTile(DoctorPatientConnection conn) {
     final isPending = conn.status == 'pending';
     return Card(
-      elevation: 1,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
@@ -368,7 +365,6 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
         final doctor = _results[i];
         final status = _connectionStatus(doctor.id);
         return Card(
-          elevation: 1,
           margin: const EdgeInsets.only(bottom: 10),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

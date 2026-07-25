@@ -597,7 +597,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 // ── Profile card
                 Card(
-                  elevation: 2,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                   child: Column(
@@ -662,7 +661,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // ── Appearance
                 Card(
-                  elevation: 2,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                   child: Padding(
@@ -728,7 +726,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // ── Reminder style
                 Card(
-                  elevation: 2,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                   child: Padding(
@@ -781,7 +778,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 // ── Patient alerts (doctors only)
                 if (_userProfile?.isDoctor == true) ...[
                   Card(
-                    elevation: 2,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                     child: Padding(
@@ -841,7 +837,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // ── Cloud backup
                 Card(
-                  elevation: 2,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                   child: Column(
@@ -870,7 +865,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // ── Danger zone
                 Card(
-                  elevation: 2,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                   child: Column(

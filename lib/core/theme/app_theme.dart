@@ -42,8 +42,8 @@ class AppTheme {
 
     cardTheme: CardThemeData(
       color: cardWhite,
-      elevation: 2,
-      shadowColor: Colors.black.withValues(alpha: 0.05),
+      elevation: 4,
+      shadowColor: Colors.black.withValues(alpha: 0.25),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
@@ -205,8 +205,8 @@ class AppTheme {
 
     cardTheme: CardThemeData(
       color: const Color(0xFF1E1E1E),
-      elevation: 2,
-      shadowColor: Colors.black.withValues(alpha: 0.3),
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: 0.6),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),

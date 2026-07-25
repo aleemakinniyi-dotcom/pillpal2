@@ -447,7 +447,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   Widget _buildAppointmentCard(
       DoctorAppointment appointment, bool isPast) {
     return Card(
-      elevation: 2,
       margin: const EdgeInsets.only(bottom: 12),
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

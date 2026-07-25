@@ -148,7 +148,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
                   const SizedBox(height: 12),
                   if (_medications.isEmpty)
                     Card(
-                      elevation: 1,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
                       child: Padding(
@@ -180,7 +179,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
 
   Widget _buildHeader() {
     return Card(
-      elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -245,7 +243,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
     ];
 
     return Card(
-      elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -299,7 +296,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
 
   Widget _buildNotesCard() {
     return Card(
-      elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -444,7 +440,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
   Widget _buildStatCard(
       String title, String value, IconData icon, Color color) {
     return Card(
-      elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
@@ -478,7 +473,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
   Widget _buildRecentActivity() {
     if (_logs.isEmpty) {
       return Card(
-        elevation: 1,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -499,7 +493,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
 
     final recent = _logs.take(7).toList();
     return Card(
-      elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Column(
         children: [
@@ -583,7 +576,6 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
     final isLow = med.remainingPills != null && med.remainingPills! <= 7;
     final isPaused = med.status == 'paused';
     return Card(
-      elevation: 1,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
