@@ -453,6 +453,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Text('Cancel')),
           TextButton(
               onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.accentCoral),
               child: const Text('Sign Out')),
         ],
       ),
@@ -774,8 +776,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const Divider(height: 1),
                       ListTile(
-                        leading: const Icon(Icons.logout_outlined),
-                        title: const Text('Sign Out'),
+                        leading: const Icon(Icons.logout_outlined,
+                            color: AppTheme.accentCoral),
+                        title: const Text('Sign Out',
+                            style: TextStyle(color: AppTheme.accentCoral)),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _signOut,
                       ),

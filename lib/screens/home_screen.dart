@@ -8,6 +8,7 @@ import '../models/medication_log.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../services/doctor_patient_service.dart';
+import '../services/notification_service.dart';
 import 'add_medication_screen.dart';
 import 'medications_list_screen.dart';
 import 'adherence_tracking_screen.dart';
@@ -56,6 +57,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (showSpinner) setState(() => _isLoading = true);
     try {
       final userId = _authService.currentUserId!;
+
+      // Pull down any medications a doctor prescribed since last load.
+      // Best-effort: offline patients still see all their local data.
+      await _pullPrescribedMedications(userId);
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
@@ -145,6 +150,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (logs.isEmpty) return 0.0;
     final taken = logs.where((l) => l.status == 'taken').length;
     return (taken / logs.length) * 100;
+  }
+
+  /// Imports doctor-prescribed medications from Supabase into the local
+  /// database. Only medications with prescribed_by set are pulled, so a
+  /// patient's own (possibly deleted) entries are never resurrected.
+  Future<void> _pullPrescribedMedications(String userId) async {
+    try {
+      final remote = await _dpService.getPatientMedications(userId);
+      final local = await _dbService.getMedications(userId);
+      final localIds = local.map((m) => m.id).toSet();
+
+      int imported = 0;
+      for (final med in remote) {
+        if (med.prescribedBy != null && !localIds.contains(med.id)) {
+          await _dbService.saveMedication(med);
+          if (med.reminderTimes.isNotEmpty) {
+            await NotificationService.instance
+                .scheduleMedicationReminders(med);
+          }
+          imported++;
+        }
+      }
+
+      if (imported > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(imported == 1
+                ? 'Your doctor prescribed a new medication. '
+                    'Open it to set reminder times.'
+                : 'Your doctor prescribed $imported new medications. '
+                    'Open them to set reminder times.'),
+            backgroundColor: AppTheme.primaryBlue,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (_) {
+      // Offline or Supabase unreachable: local data still loads normally.
+    }
   }
 
   /// Best-effort: push the last 30 days of logs to Supabase so connected
