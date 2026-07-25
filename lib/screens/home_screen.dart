@@ -163,35 +163,62 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return (taken / logs.length) * 100;
   }
 
-  /// Imports doctor-prescribed medications from Supabase into the local
-  /// database. Only medications with prescribed_by set are pulled, so a
-  /// patient's own (possibly deleted) entries are never resurrected.
+  /// Imports doctor-prescribed medications and applies doctor-made status
+  /// changes (pause/resume/stop). Only medications with prescribed_by set
+  /// are ever imported, so a patient's own (possibly deleted) entries are
+  /// never resurrected; status changes apply to any medication the doctor
+  /// can see.
   Future<void> _pullPrescribedMedications(String userId) async {
     try {
-      final remote = await _dpService.getPatientMedications(userId);
+      final remote = await _dpService.getMyRemoteMedications();
       final local = await _dbService.getMedications(userId);
-      final localIds = local.map((m) => m.id).toSet();
+      final localById = {for (final m in local) m.id: m};
 
       int imported = 0;
+      int statusChanges = 0;
       for (final med in remote) {
-        if (med.prescribedBy != null && !localIds.contains(med.id)) {
-          await _dbService.saveMedication(med);
-          if (med.reminderTimes.isNotEmpty) {
-            await NotificationService.instance
-                .scheduleMedicationReminders(med);
+        final localMed = localById[med.id];
+        if (localMed == null) {
+          // New doctor prescription (never import completed ones)
+          if (med.prescribedBy != null && med.status != 'completed') {
+            await _dbService.saveMedication(med);
+            if (med.status == 'active' && med.reminderTimes.isNotEmpty) {
+              await NotificationService.instance
+                  .scheduleMedicationReminders(med);
+            }
+            imported++;
           }
-          imported++;
+        } else if (localMed.status != med.status &&
+            med.updatedAt.isAfter(localMed.updatedAt)) {
+          // Doctor changed the status more recently than any local edit
+          final updated = localMed.copyWith(
+              status: med.status, updatedAt: med.updatedAt);
+          await _dbService.updateMedication(updated);
+          if (med.status == 'active' && updated.reminderTimes.isNotEmpty) {
+            await NotificationService.instance
+                .scheduleMedicationReminders(updated);
+          } else {
+            await NotificationService.instance
+                .cancelMedicationReminders(updated.id);
+          }
+          statusChanges++;
         }
       }
 
-      if (imported > 0 && mounted) {
+      if ((imported > 0 || statusChanges > 0) && mounted) {
+        final parts = <String>[
+          if (imported > 0)
+            imported == 1
+                ? 'Your doctor prescribed a new medication. Open it to set reminder times.'
+                : 'Your doctor prescribed $imported new medications. Open them to set reminder times.',
+          if (statusChanges > 0)
+            statusChanges == 1
+                ? 'Your doctor updated the status of one of your medications.'
+                : 'Your doctor updated the status of $statusChanges of your medications.',
+        ];
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(imported == 1
-                ? 'Your doctor prescribed a new medication. '
-                    'Open it to set reminder times.'
-                : 'Your doctor prescribed $imported new medications. '
-                    'Open them to set reminder times.'),
+            content: Text(parts.join(' ')),
             backgroundColor: AppTheme.primaryBlue,
             duration: const Duration(seconds: 4),
           ),
@@ -260,6 +287,60 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     for (final r in resolutions) {
       await _dpService.acknowledgeRefill(r.id);
+    }
+  }
+
+  Future<void> _sendPanicAlert() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: const Icon(Icons.emergency_outlined,
+            color: AppTheme.accentCoral, size: 40),
+        title: const Text('Send Emergency Alert?'),
+        content: const Text(
+            'All your connected doctors will be alerted immediately, along '
+            'with your emergency contact details.\n\n'
+            'If this is a life-threatening emergency, also call your local '
+            'emergency number.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentCoral),
+            child: const Text('SEND ALERT'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final userId = _authService.currentUserId!;
+      final profile = await _dbService.getUserProfile(userId);
+      final alerted = await _dpService.sendPanicAlert(profile);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Emergency alert sent to $alerted doctor${alerted == 1 ? '' : 's'}.'),
+          backgroundColor: AppTheme.accentCoral,
+          duration: const Duration(seconds: 5),
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.toString().contains('No connected doctor')
+              ? 'No connected doctors to alert. Connect a doctor first, and '
+                  'call your local emergency number if you need urgent help.'
+              : ErrorHelper.friendly(e)),
+          backgroundColor: AppTheme.accentCoral,
+          duration: const Duration(seconds: 5),
+        ));
+      }
     }
   }
 
@@ -453,6 +534,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('PillPal'),
         actions: [
+          Tooltip(
+            message: 'Emergency: alert your doctors',
+            child: IconButton(
+              icon: const Icon(Icons.emergency_outlined,
+                  color: AppTheme.accentCoral),
+              onPressed: _sendPanicAlert,
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             onPressed: () {

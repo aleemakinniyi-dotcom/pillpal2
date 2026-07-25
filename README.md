@@ -252,6 +252,10 @@ create table public.user_profiles (
 - Doctors receive a **device notification** when new patient alerts arrive on their dashboard.
 - Doctor profiles carry **specialty and clinic**, shown in patient search results in place of the raw email address.
 - Reminder schedules are honoured correctly: **Weekly** repeats on the start date's weekday, and **Every other day** schedules 30 days of alternating one-shot reminders refreshed on every app open.
+- Doctors see the patient's **medical information** (age, conditions, allergies, emergency contact) on the patient detail screen, and keep **private clinical notes** per patient.
+- Doctors can **pause, resume, or stop** any visible medication remotely; the patient's app applies the change (and reschedules or cancels reminders) on next open.
+- Appointments booked with a connected doctor are **mirrored to the doctor's dashboard** as an upcoming-appointments list and removed when the patient deletes them.
+- **Panic button**: a patient in an emergency taps the red emergency icon on the home screen; after confirmation, every connected doctor receives a high-priority alert carrying the patient's emergency contact details.
 - All cross-user access is enforced server-side with PostgreSQL Row Level Security: a doctor can only read data of patients with an active connection, and patients control connections entirely.
 
 ### 7.8 Auth Flow Hardening

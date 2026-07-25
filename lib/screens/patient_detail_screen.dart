@@ -5,6 +5,7 @@ import '../core/utils/error_helper.dart';
 import '../models/doctor_patient_connection.dart';
 import '../models/medication.dart';
 import '../models/medication_log.dart';
+import '../models/user_profile.dart';
 import '../services/doctor_patient_service.dart';
 import 'prescribe_medication_screen.dart';
 
@@ -22,12 +23,23 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
 
   List<Medication> _medications = [];
   List<MedicationLog> _logs = [];
+  UserProfile? _patientProfile;
+  late final TextEditingController _notesController;
+  bool _isSavingNotes = false;
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
+    _notesController =
+        TextEditingController(text: widget.connection.doctorNotes ?? '');
     _load();
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -36,11 +48,13 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
       final results = await Future.wait([
         _service.getPatientMedications(widget.connection.patientId),
         _service.getPatientLogs(widget.connection.patientId),
+        _service.getPatientProfile(widget.connection.patientId),
       ]);
       if (mounted) {
         setState(() {
           _medications = results[0] as List<Medication>;
           _logs = results[1] as List<MedicationLog>;
+          _patientProfile = results[2] as UserProfile?;
           _isLoading = false;
         });
       }
@@ -124,6 +138,10 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
                   _buildHeader(),
                   const SizedBox(height: 16),
                   _buildStatsRow(),
+                  const SizedBox(height: 16),
+                  _buildMedicalInfoCard(),
+                  const SizedBox(height: 16),
+                  _buildNotesCard(),
                   const SizedBox(height: 24),
                   Text('Active Medications',
                       style: Theme.of(context).textTheme.titleLarge),
@@ -202,6 +220,153 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
                         ?.copyWith(color: AppTheme.primaryBlue),
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMedicalInfoCard() {
+    final p = _patientProfile;
+    final rows = <MapEntry<String, String>>[
+      if (p?.age != null) MapEntry('Age', '${p!.age}'),
+      if (p?.medicalConditions != null)
+        MapEntry('Conditions', p!.medicalConditions!),
+      if (p?.allergies != null) MapEntry('Allergies', p!.allergies!),
+      if (p?.emergencyContact != null)
+        MapEntry(
+            'Emergency contact',
+            '${p!.emergencyContact!}'
+            '${p.emergencyContactPhone != null ? " (${p.emergencyContactPhone})" : ""}'),
+      if (p?.emergencyContact == null && p?.emergencyContactPhone != null)
+        MapEntry('Emergency phone', p!.emergencyContactPhone!),
+    ];
+
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: const [
+                Icon(Icons.health_and_safety_outlined,
+                    size: 18, color: AppTheme.primaryBlue),
+                SizedBox(width: 8),
+                Text('Medical Information',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (rows.isEmpty)
+              Text(
+                'The patient has not filled in their medical details.',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: AppTheme.subtleGrey),
+              )
+            else
+              ...rows.map((e) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 130,
+                          child: Text(e.key,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: AppTheme.subtleGrey)),
+                        ),
+                        Expanded(
+                          child: Text(e.value,
+                              style: Theme.of(context).textTheme.bodyMedium),
+                        ),
+                      ],
+                    ),
+                  )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNotesCard() {
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: const [
+                Icon(Icons.edit_note_outlined,
+                    size: 20, color: AppTheme.primaryBlue),
+                SizedBox(width: 8),
+                Text('My Notes', style: TextStyle(fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notesController,
+              maxLines: 4,
+              minLines: 2,
+              decoration: const InputDecoration(
+                hintText:
+                    'Private clinical notes about this patient, e.g. dosage '
+                    'changes, review dates...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _isSavingNotes
+                    ? null
+                    : () async {
+                        setState(() => _isSavingNotes = true);
+                        try {
+                          await _service.saveDoctorNotes(
+                              widget.connection.id,
+                              _notesController.text.trim());
+                          if (mounted) {
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(const SnackBar(
+                              content: Text('Notes saved.'),
+                              backgroundColor: AppTheme.successGreen,
+                              duration: Duration(seconds: 2),
+                            ));
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(SnackBar(
+                              content: Text(ErrorHelper.friendly(e)),
+                              backgroundColor: AppTheme.accentCoral,
+                            ));
+                          }
+                        } finally {
+                          if (mounted) {
+                            setState(() => _isSavingNotes = false);
+                          }
+                        }
+                      },
+                icon: _isSavingNotes
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.save_outlined, size: 18),
+                label: const Text('Save Notes'),
               ),
             ),
           ],
@@ -373,8 +538,50 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
     );
   }
 
+  Future<void> _changeMedicationStatus(Medication med, String status) async {
+    final actionLabel = status == 'paused'
+        ? 'pause'
+        : status == 'active'
+            ? 'resume'
+            : 'stop';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('${actionLabel[0].toUpperCase()}${actionLabel.substring(1)} ${med.name}?'),
+        content: Text(
+            'The change will apply in the patient\'s app the next time they open it.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: status == 'completed'
+                ? TextButton.styleFrom(foregroundColor: AppTheme.accentCoral)
+                : null,
+            child: Text(actionLabel[0].toUpperCase() + actionLabel.substring(1)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _service.updatePatientMedicationStatus(med.id, status);
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ErrorHelper.friendly(e)),
+          backgroundColor: AppTheme.accentCoral,
+        ));
+      }
+    }
+  }
+
   Widget _buildMedCard(Medication med) {
     final isLow = med.remainingPills != null && med.remainingPills! <= 7;
+    final isPaused = med.status == 'paused';
     return Card(
       elevation: 1,
       margin: const EdgeInsets.only(bottom: 10),
@@ -400,8 +607,11 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
                 children: [
                   Text(med.name,
                       style: Theme.of(context).textTheme.titleSmall),
-                  Text('${med.dosage}, ${med.type}',
-                      style: Theme.of(context).textTheme.bodySmall),
+                  Text(
+                      '${med.dosage}, ${med.type}'
+                      '${isPaused ? " (paused)" : ""}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: isPaused ? AppTheme.warningAmber : null)),
                   if (med.prescribedBy != null)
                     Text('Prescribed by you',
                         style: Theme.of(context)
@@ -432,6 +642,21 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
                   ),
                 ),
               ),
+            PopupMenuButton<String>(
+              iconSize: 20,
+              onSelected: (v) => _changeMedicationStatus(med, v),
+              itemBuilder: (_) => [
+                if (isPaused)
+                  const PopupMenuItem(value: 'active', child: Text('Resume'))
+                else
+                  const PopupMenuItem(value: 'paused', child: Text('Pause')),
+                const PopupMenuItem(
+                  value: 'completed',
+                  child: Text('Stop',
+                      style: TextStyle(color: AppTheme.accentCoral)),
+                ),
+              ],
+            ),
           ],
         ),
       ),

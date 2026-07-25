@@ -107,11 +107,28 @@ class DoctorPatientService {
 
   /// Doctor fetches medications for one of their connected patients.
   Future<List<Medication>> getPatientMedications(String patientId) async {
+    // active and paused both show (a doctor must see a paused med to be
+    // able to resume it); completed meds are history and stay hidden.
     final rows = await _db
         .from('patient_medications')
         .select()
         .eq('user_id', patientId)
-        .eq('status', 'active')
+        .neq('status', 'completed')
+        .order('created_at');
+    return (rows as List).map((r) => Medication.fromJson({
+      ...r,
+      'reminder_times': jsonDecode(r['reminder_times'] as String),
+    })).toList();
+  }
+
+  /// Patient fetches their own remote medication rows, all statuses.
+  /// Used to detect doctor-made changes (new prescriptions, pauses, stops).
+  Future<List<Medication>> getMyRemoteMedications() async {
+    final userId = _db.auth.currentUser!.id;
+    final rows = await _db
+        .from('patient_medications')
+        .select()
+        .eq('user_id', userId)
         .order('created_at');
     return (rows as List).map((r) => Medication.fromJson({
       ...r,
@@ -175,6 +192,107 @@ class DoctorPatientService {
         .order('scheduled_time', ascending: false)
         .limit(500);
     return (rows as List).map((r) => MedicationLog.fromJson(r)).toList();
+  }
+
+  // ── Patient profile (doctor view) ─────────────────────────────
+
+  /// Doctor fetches a connected patient's full profile (RLS enforces
+  /// the active/pending connection requirement).
+  Future<UserProfile?> getPatientProfile(String patientId) async {
+    final row = await _db
+        .from('user_profiles')
+        .select()
+        .eq('id', patientId)
+        .maybeSingle();
+    return row == null ? null : UserProfile.fromJson(row);
+  }
+
+  // ── Doctor notes ──────────────────────────────────────────────
+
+  Future<void> saveDoctorNotes(String connectionId, String notes) async {
+    await _db.from('doctor_patient_connections').update({
+      'doctor_notes': notes.isEmpty ? null : notes,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', connectionId);
+  }
+
+  // ── Shared appointments ───────────────────────────────────────
+
+  /// Patient mirrors an appointment booked with a connected doctor.
+  Future<void> shareAppointment({
+    required String appointmentId,
+    required String doctorId,
+    required DateTime appointmentDate,
+    required String location,
+  }) async {
+    final patientId = _db.auth.currentUser!.id;
+    await _db.from('shared_appointments').upsert({
+      'id': appointmentId,
+      'patient_id': patientId,
+      'doctor_id': doctorId,
+      'appointment_date': appointmentDate.toIso8601String(),
+      'location': location,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, onConflict: 'id');
+  }
+
+  Future<void> unshareAppointment(String appointmentId) async {
+    await _db.from('shared_appointments').delete().eq('id', appointmentId);
+  }
+
+  /// Doctor fetches upcoming shared appointments across all patients.
+  Future<List<Map<String, dynamic>>> getDoctorUpcomingAppointments() async {
+    final userId = _db.auth.currentUser!.id;
+    final rows = await _db
+        .from('shared_appointments')
+        .select('*, patient:user_profiles!patient_id(name)')
+        .eq('doctor_id', userId)
+        .gte('appointment_date', DateTime.now().toIso8601String())
+        .order('appointment_date')
+        .limit(20);
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  // ── Remote prescription management ────────────────────────────
+
+  /// Doctor pauses, resumes, or stops a connected patient's medication.
+  /// The patient's app applies the change on next load.
+  Future<void> updatePatientMedicationStatus(
+      String medicationId, String status) async {
+    await _db.from('patient_medications').update({
+      'status': status,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', medicationId);
+  }
+
+  // ── Panic ─────────────────────────────────────────────────────
+
+  /// Sends an emergency alert to every actively connected doctor,
+  /// including the patient's emergency contact details.
+  Future<int> sendPanicAlert(UserProfile? profile) async {
+    final connections = await getPatientConnections();
+    final activeDoctors =
+        connections.where((c) => c.status == 'active').toList();
+    if (activeDoctors.isEmpty) {
+      throw Exception('No connected doctor to alert.');
+    }
+
+    final contact = profile?.emergencyContact;
+    final phone = profile?.emergencyContactPhone;
+    final contactInfo = contact != null
+        ? ' Emergency contact: $contact${phone != null ? " ($phone)" : ""}.'
+        : phone != null
+            ? ' Emergency contact phone: $phone.'
+            : '';
+
+    for (final conn in activeDoctors) {
+      await notifyDoctor(
+        doctorId: conn.doctorId,
+        type: 'panic',
+        message: 'EMERGENCY: patient needs urgent help.$contactInfo',
+      );
+    }
+    return activeDoctors.length;
   }
 
   // ── Refill requests ───────────────────────────────────────────

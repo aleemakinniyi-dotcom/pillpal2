@@ -253,7 +253,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           newAppointment.doctorName,
                           newAppointment.appointmentDate,
                         );
-                        // Alert the connected doctor (best-effort)
+                        // Alert the connected doctor and mirror the
+                        // appointment to their dashboard (best-effort)
                         if (selectedDoctorId != null) {
                           final when = DateFormat('EEE, MMM d, h:mm a')
                               .format(fullDateTime);
@@ -264,6 +265,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                                 message: isEditing
                                     ? 'Appointment updated: $when at ${newAppointment.location}.'
                                     : 'New appointment booked: $when at ${newAppointment.location}.',
+                              )
+                              .catchError((_) {});
+                          DoctorPatientService.instance
+                              .shareAppointment(
+                                appointmentId: newAppointment.id,
+                                doctorId: selectedDoctorId!,
+                                appointmentDate: fullDateTime,
+                                location: newAppointment.location,
                               )
                               .catchError((_) {});
                         }
@@ -333,6 +342,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       try {
         await _dbService.deleteDoctorAppointment(appointment.id);
         await _notificationService.cancelAppointmentReminder(appointment.id);
+        // Remove the doctor's mirrored copy if it was shared (best-effort)
+        DoctorPatientService.instance
+            .unshareAppointment(appointment.id)
+            .catchError((_) {});
         await _loadAppointments();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

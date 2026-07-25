@@ -2,7 +2,8 @@ class DoctorPatientConnection {
   final String id;
   final String doctorId;
   final String patientId;
-  final String status; // 'pending' | 'active' | 'removed'
+  final String status; // 'pending' | 'active' | 'removed' | 'declined' | 'removed_by_doctor'
+  final String? doctorNotes;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -17,6 +18,7 @@ class DoctorPatientConnection {
     required this.doctorId,
     required this.patientId,
     required this.status,
+    this.doctorNotes,
     required this.createdAt,
     required this.updatedAt,
     this.doctorName,
@@ -33,6 +35,7 @@ class DoctorPatientConnection {
       doctorId: json['doctor_id'] as String,
       patientId: json['patient_id'] as String,
       status: json['status'] as String,
+      doctorNotes: json['doctor_notes'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
       doctorName: doctorProfile?['name'] as String?,
@@ -48,6 +51,7 @@ class DoctorPatientConnection {
       doctorId: doctorId,
       patientId: patientId,
       status: status ?? this.status,
+      doctorNotes: doctorNotes,
       createdAt: createdAt,
       updatedAt: updatedAt,
       doctorName: doctorName,

@@ -24,6 +24,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   List<DoctorPatientConnection> _connections = [];
   List<DoctorNotification> _notifications = [];
   List<RefillRequest> _refillRequests = [];
+  List<Map<String, dynamic>> _upcomingAppointments = [];
   bool _isLoading = true;
 
   @override
@@ -43,6 +44,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         _service.getDoctorConnections(),
         _service.getDoctorNotifications(),
         _service.getDoctorRefillRequests(),
+        _service.getDoctorUpcomingAppointments(),
       ]);
       if (mounted) {
         setState(() {
@@ -57,6 +59,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                       : true)
               .toList();
           _refillRequests = results[2] as List<RefillRequest>;
+          _upcomingAppointments = results[3] as List<Map<String, dynamic>>;
           _isLoading = false;
         });
       }
@@ -184,6 +187,14 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                         style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
                     ..._refillRequests.map((r) => _buildRefillCard(r)),
+                    const SizedBox(height: 24),
+                  ],
+                  if (_upcomingAppointments.isNotEmpty) ...[
+                    Text('Upcoming Appointments',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    ..._upcomingAppointments
+                        .map((a) => _buildAppointmentCard(a)),
                     const SizedBox(height: 24),
                   ],
                   Text('Active Patients',
@@ -317,6 +328,44 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     );
   }
 
+  Widget _buildAppointmentCard(Map<String, dynamic> appt) {
+    final date = DateTime.parse(appt['appointment_date'] as String).toLocal();
+    final patient = appt['patient'] as Map<String, dynamic>?;
+    return Card(
+      elevation: 1,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: AppTheme.warningAmber.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(DateFormat('MMM').format(date),
+                  style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.warningAmber)),
+              Text(DateFormat('d').format(date),
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.warningAmber)),
+            ],
+          ),
+        ),
+        title: Text(patient?['name'] as String? ?? 'Patient'),
+        subtitle: Text(
+            '${DateFormat('h:mm a').format(date)} · ${appt['location']}'),
+      ),
+    );
+  }
+
   Widget _buildPatientCard(DoctorPatientConnection conn) {
     return Card(
       elevation: 2,
@@ -419,12 +468,15 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                                 ? Icons.medication_outlined
                                 : n.type == 'appointment'
                                     ? Icons.calendar_today_outlined
-                                    : Icons.warning_amber_rounded,
+                                    : n.type == 'panic'
+                                        ? Icons.emergency_outlined
+                                        : Icons.warning_amber_rounded,
                             color: n.type == 'low_stock'
                                 ? AppTheme.warningAmber
                                 : n.type == 'appointment'
                                     ? AppTheme.primaryBlue
                                     : AppTheme.accentCoral,
+                            size: n.type == 'panic' ? 28 : 24,
                           ),
                           title: Text(n.patientName ?? 'Patient'),
                           subtitle: Text(n.message),
