@@ -107,25 +107,30 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                         style: Theme.of(context).textTheme.bodySmall),
                   ),
                   const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: _connectedDoctors
-                          .map((c) => ChoiceChip(
-                                label: Text('Dr. ${c.doctorName ?? "?"}'),
-                                selected: selectedDoctorId == c.doctorId,
-                                onSelected: (_) => setDialogState(() {
-                                  selectedDoctorId = c.doctorId;
-                                  doctorController.text = c.doctorName ?? '';
-                                  if (c.doctorSpecialty != null) {
-                                    specialtyController.text =
-                                        c.doctorSpecialty!;
-                                  }
-                                }),
-                              ))
-                          .toList(),
+                  // Single scrolling row: stays one row tall no matter how
+                  // many doctors the patient is connected to, so the form
+                  // fields below never get pushed off screen.
+                  SizedBox(
+                    height: 40,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _connectedDoctors.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final c = _connectedDoctors[i];
+                        return ChoiceChip(
+                          label: Text('Dr. ${c.doctorName ?? "?"}'),
+                          selected: selectedDoctorId == c.doctorId,
+                          onSelected: (_) => setDialogState(() {
+                            selectedDoctorId = c.doctorId;
+                            doctorController.text = c.doctorName ?? '';
+                            if (c.doctorSpecialty != null) {
+                              specialtyController.text = c.doctorSpecialty!;
+                            }
+                          }),
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(height: 12),
