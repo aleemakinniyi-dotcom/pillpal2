@@ -380,12 +380,17 @@ class DatabaseService {
     }
   }
 
-  Future<void> clearAllData() async {
+  /// Deletes only the given user's rows. Several people may share a device,
+  /// so an unscoped delete here would silently destroy another account's
+  /// medications, logs and appointments.
+  Future<void> clearAllData(String userId) async {
     final db = await database;
-    await db.delete('user_profile');
-    await db.delete('medications');
-    await db.delete('medication_logs');
-    await db.delete('doctor_appointments');
+    await db.delete('user_profile', where: 'id = ?', whereArgs: [userId]);
+    await db.delete('medications', where: 'user_id = ?', whereArgs: [userId]);
+    await db
+        .delete('medication_logs', where: 'user_id = ?', whereArgs: [userId]);
+    await db.delete('doctor_appointments',
+        where: 'user_id = ?', whereArgs: [userId]);
   }
 
   Future<void> close() async {

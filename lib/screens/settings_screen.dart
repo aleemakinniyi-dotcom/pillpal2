@@ -458,7 +458,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }
         return;
       }
-      await _dbService.clearAllData();
+      await _dbService.clearAllData(userId);
       await _dbService.importData(jsonData);
       await _loadProfile();
       if (mounted) {
@@ -504,7 +504,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true) return;
 
     try {
-      await _dbService.clearAllData();
+      await _dbService.clearAllData(_authService.currentUserId!);
       await _notificationService.cancelAllNotifications();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -545,6 +545,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
+
+    // Scheduled reminders survive sign-out, so without this the previous
+    // user's medication names would keep appearing on the next person's
+    // lock screen. The home screen reschedules on the next sign-in.
+    await _notificationService.cancelAllNotifications();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('reminders_owner');
 
     await _authService.signOut();
     // Rebuild the stack with a fresh AuthGate as root. Several flows

@@ -327,6 +327,17 @@ patient enumeration while still supporting the clinical workflow. See §8.
 ### Local-First Architecture
 The decision to use SQLite as the primary data store — rather than querying Supabase on every screen load — ensures the app remains fully functional offline. Supabase is used for authentication (which requires the internet) and as a backup layer. This trade-off is appropriate for a health app where real-time multi-device sync is not a priority, but reliability is.
 
+### Shared-Device Behaviour
+Signing out does not erase the local database, so a returning user keeps
+offline access to their own records. Because more than one account may
+therefore have data on a single device, all local reads and deletes are scoped
+by user ID: "Clear All Data" and "Restore from Cloud" affect only the signed-in
+account. Scheduled notifications are device-wide rather than per-account, so
+they are cancelled on sign-out and rebuilt for whoever signs in next, which
+prevents one user's medication names appearing on another user's lock screen.
+A production build handling highly sensitive data might instead encrypt the
+local database per user; that trade-off is noted in §10.
+
 ### Asymmetric Search: Preventing Patient Enumeration
 Patients search for doctors by name using partial matching, but doctors cannot
 search for patients the same way. This asymmetry is deliberate. A doctor account

@@ -109,6 +109,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         });
       }
 
+      // Rebuild this user's reminders if the device last scheduled for
+      // somebody else (or nobody, e.g. after a fresh sign-in).
+      _ensureRemindersForCurrentUser(userId, medications, allAppointments)
+          .catchError((_) {});
+
       // Best-effort background checks; failures never block the home screen
       _checkMissedDoses(medications, monthLogs).catchError((_) {});
       _checkRefillResolutions().catchError((_) {});
@@ -232,6 +237,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } catch (_) {
       // Offline or Supabase unreachable: local data still loads normally.
     }
+  }
+
+  /// Notifications are device-wide and outlive a sign-out, so after a user
+  /// switch the schedule must be rebuilt for whoever is now signed in.
+  /// Keyed by user id, this runs once per account rather than every load.
+  Future<void> _ensureRemindersForCurrentUser(
+    String userId,
+    List<Medication> medications,
+    List<DoctorAppointment> appointments,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString('reminders_owner') == userId) return;
+
+    final notifier = NotificationService.instance;
+    await notifier.cancelAllNotifications();
+
+    for (final med in medications) {
+      if (med.reminderTimes.isNotEmpty) {
+        await notifier.scheduleMedicationReminders(med);
+      }
+    }
+    final now = DateTime.now();
+    for (final appt in appointments) {
+      if (appt.reminderSet && appt.appointmentDate.isAfter(now)) {
+        await notifier.scheduleAppointmentReminder(
+            appt.id, appt.doctorName, appt.appointmentDate);
+      }
+    }
+    await prefs.setString('reminders_owner', userId);
   }
 
   /// Detects medications with 2+ consecutive fully-missed days and alerts
