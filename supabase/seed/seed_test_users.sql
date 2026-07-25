@@ -77,6 +77,30 @@ select 'seed-med-user2-ibuprofen', u.id::text, 'Ibuprofen', '400mg', 'Tablet', '
 from auth.users u where u.email = 'user2@gmail.com'
 on conflict (id) do nothing;
 
+-- ── Medication logs (adherence history for doctor stats) ─────
+-- user1: mostly-taken history over the last 5 days
+insert into public.patient_medication_logs
+  (id, user_id, medication_id, medication_name, scheduled_time, taken_time, status, created_at)
+select v.id, u.id::text, v.med_id, v.med_name,
+       now() - (v.days_ago || ' days')::interval,
+       case when v.status = 'taken' then now() - (v.days_ago || ' days')::interval end,
+       v.status, now()
+from auth.users u,
+     (values
+       ('seed-log-u1-01', 'seed-med-user1-amlodipine', 'Amlodipine', '0', 'taken'),
+       ('seed-log-u1-02', 'seed-med-user1-lisinopril', 'Lisinopril', '0', 'taken'),
+       ('seed-log-u1-03', 'seed-med-user1-amlodipine', 'Amlodipine', '1', 'taken'),
+       ('seed-log-u1-04', 'seed-med-user1-lisinopril', 'Lisinopril', '1', 'skipped'),
+       ('seed-log-u1-05', 'seed-med-user1-amlodipine', 'Amlodipine', '2', 'taken'),
+       ('seed-log-u1-06', 'seed-med-user1-lisinopril', 'Lisinopril', '2', 'taken'),
+       ('seed-log-u1-07', 'seed-med-user1-amlodipine', 'Amlodipine', '3', 'taken'),
+       ('seed-log-u1-08', 'seed-med-user1-lisinopril', 'Lisinopril', '3', 'taken'),
+       ('seed-log-u1-09', 'seed-med-user1-amlodipine', 'Amlodipine', '4', 'skipped'),
+       ('seed-log-u1-10', 'seed-med-user1-lisinopril', 'Lisinopril', '4', 'taken')
+     ) as v(id, med_id, med_name, days_ago, status)
+where u.email = 'user1@gmail.com'
+on conflict (id) do nothing;
+
 -- ── Doctor notifications ─────────────────────────────────────
 -- Low-stock alert for doc1 about user1's Lisinopril
 insert into public.doctor_notifications (doctor_id, patient_id, type, medication_id, message)

@@ -158,8 +158,10 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
   Widget _buildMyDoctorsList() {
     final active = _myConnections.where((c) => c.status == 'active').toList();
     final pending = _myConnections.where((c) => c.status == 'pending').toList();
+    final declined =
+        _myConnections.where((c) => c.status == 'declined').toList();
 
-    if (active.isEmpty && pending.isEmpty) {
+    if (active.isEmpty && pending.isEmpty && declined.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -201,8 +203,60 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
           Text('Connected', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           ...active.map((c) => _buildConnectionTile(c)),
+          const SizedBox(height: 16),
+        ],
+        if (declined.isNotEmpty) ...[
+          Text('Declined', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          ...declined.map((c) => _buildDeclinedTile(c)),
         ],
       ],
+    );
+  }
+
+  Widget _buildDeclinedTile(DoctorPatientConnection conn) {
+    return Card(
+      elevation: 1,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: AppTheme.accentCoral.withValues(alpha: 0.1),
+          child: Text(
+            (conn.doctorName ?? '?')[0].toUpperCase(),
+            style: const TextStyle(
+                color: AppTheme.accentCoral, fontWeight: FontWeight.bold),
+          ),
+        ),
+        title: Text('Dr. ${conn.doctorName ?? "Unknown"}'),
+        subtitle: const Text('Request declined'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              onPressed: () async {
+                await _service.requestConnection(conn.doctorId);
+                await _loadConnections();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Request sent again.'),
+                    backgroundColor: AppTheme.successGreen,
+                  ));
+                }
+              },
+              child: const Text('Re-request'),
+            ),
+            IconButton(
+              tooltip: 'Dismiss',
+              icon: const Icon(Icons.close, size: 18, color: AppTheme.subtleGrey),
+              onPressed: () async {
+                await _service.removeConnection(conn.id);
+                await _loadConnections();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 

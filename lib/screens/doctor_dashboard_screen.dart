@@ -204,7 +204,9 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ),
             TextButton(
               onPressed: () async {
-                await _service.updateConnectionStatus(conn.id, 'removed');
+                // 'declined' (not 'removed') so the patient can see the
+                // outcome and choose to re-request.
+                await _service.updateConnectionStatus(conn.id, 'declined');
                 await _load();
               },
               style: TextButton.styleFrom(foregroundColor: AppTheme.accentCoral),

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/doctor_notification.dart';
 import '../models/doctor_patient_connection.dart';
 import '../models/medication.dart';
+import '../models/medication_log.dart';
 import '../models/user_profile.dart';
 
 class DoctorPatientService {
@@ -138,6 +139,41 @@ class DoctorPatientService {
       'created_at': now,
       'updated_at': now,
     });
+  }
+
+  // ── Patient medication logs (synced for doctor stats) ─────────
+
+  /// Sync recent medication logs to Supabase so connected doctors can
+  /// see adherence stats. Idempotent upsert keyed by log id.
+  Future<void> syncMedicationLogs(List<MedicationLog> logs) async {
+    if (logs.isEmpty) return;
+    final rows = logs.map((l) => {
+      'id': l.id,
+      'user_id': l.userId,
+      'medication_id': l.medicationId,
+      'medication_name': l.medicationName,
+      'scheduled_time': l.scheduledTime.toIso8601String(),
+      'taken_time': l.takenTime?.toIso8601String(),
+      'status': l.status,
+      'notes': l.notes,
+      'created_at': l.createdAt.toIso8601String(),
+    }).toList();
+    await _db.from('patient_medication_logs').upsert(rows, onConflict: 'id');
+  }
+
+  /// Doctor fetches a connected patient's recent medication logs.
+  Future<List<MedicationLog>> getPatientLogs(String patientId,
+      {int days = 30}) async {
+    final since =
+        DateTime.now().subtract(Duration(days: days)).toIso8601String();
+    final rows = await _db
+        .from('patient_medication_logs')
+        .select()
+        .eq('user_id', patientId)
+        .gte('scheduled_time', since)
+        .order('scheduled_time', ascending: false)
+        .limit(500);
+    return (rows as List).map((r) => MedicationLog.fromJson(r)).toList();
   }
 
   // ── Notifications ─────────────────────────────────────────────

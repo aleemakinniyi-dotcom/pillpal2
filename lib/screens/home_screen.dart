@@ -147,6 +147,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return (taken / logs.length) * 100;
   }
 
+  /// Best-effort: push the last 30 days of logs to Supabase so connected
+  /// doctors see up-to-date adherence stats. Failures are silent.
+  void _syncLogsToCloud(String userId) {
+    final now = DateTime.now();
+    _dbService
+        .getMedicationLogs(userId,
+            startDate: now.subtract(const Duration(days: 30)), endDate: now)
+        .then((logs) => _dpService.syncMedicationLogs(logs))
+        .catchError((_) {});
+  }
+
   Future<void> _markMedicationTaken(Medication medication) async {
     final alreadyTaken = _todaysLogs.any(
       (log) => log.medicationId == medication.id && log.status == 'taken',
@@ -172,6 +183,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       setState(() => _todaysLogs = [..._todaysLogs, log]);
 
       await _dbService.saveMedicationLog(log);
+      _syncLogsToCloud(userId);
 
       if (medication.remainingPills != null && medication.remainingPills! > 0) {
         final updated = medication.copyWith(
@@ -253,6 +265,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       });
 
       await _dbService.updateMedicationLog(updatedLog);
+      _syncLogsToCloud(_authService.currentUserId!);
 
       if (medication.remainingPills != null) {
         final updated = medication.copyWith(

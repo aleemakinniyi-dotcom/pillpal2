@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/error_helper.dart';
 import '../models/doctor_patient_connection.dart';
 import '../models/medication.dart';
+import '../models/medication_log.dart';
 import '../services/doctor_patient_service.dart';
 import 'prescribe_medication_screen.dart';
 
@@ -19,6 +21,7 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
   final _service = DoctorPatientService.instance;
 
   List<Medication> _medications = [];
+  List<MedicationLog> _logs = [];
   bool _isLoading = true;
 
   @override
@@ -30,9 +33,17 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
   Future<void> _load() async {
     setState(() => _isLoading = true);
     try {
-      final meds =
-          await _service.getPatientMedications(widget.connection.patientId);
-      if (mounted) setState(() { _medications = meds; _isLoading = false; });
+      final results = await Future.wait([
+        _service.getPatientMedications(widget.connection.patientId),
+        _service.getPatientLogs(widget.connection.patientId),
+      ]);
+      if (mounted) {
+        setState(() {
+          _medications = results[0] as List<Medication>;
+          _logs = results[1] as List<MedicationLog>;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -108,6 +119,8 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _buildHeader(),
+                  const SizedBox(height: 16),
+                  _buildStatsRow(),
                   const SizedBox(height: 24),
                   Text('Active Medications',
                       style: Theme.of(context).textTheme.titleLarge),
@@ -132,6 +145,11 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
                     )
                   else
                     ..._medications.map((m) => _buildMedCard(m)),
+                  const SizedBox(height: 24),
+                  Text('Recent Activity',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  _buildRecentActivity(),
                   const SizedBox(height: 80),
                 ],
               ),
@@ -185,6 +203,169 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ── Stats (mirrors the patient's own home screen calculations) ──
+
+  double get _adherenceRate {
+    if (_logs.isEmpty) return 0.0;
+    final taken = _logs.where((l) => l.status == 'taken').length;
+    return (taken / _logs.length) * 100;
+  }
+
+  int get _streak {
+    final takenDays = <String>{};
+    for (final log in _logs) {
+      if (log.status == 'taken') {
+        final d = log.scheduledTime;
+        takenDays.add('${d.year}-${d.month}-${d.day}');
+      }
+    }
+    final now = DateTime.now();
+    int streak = 0;
+    final todayKey = '${now.year}-${now.month}-${now.day}';
+    if (takenDays.contains(todayKey)) streak = 1;
+    for (int i = 1; i < 30; i++) {
+      final date = now.subtract(Duration(days: i));
+      final key = '${date.year}-${date.month}-${date.day}';
+      if (takenDays.contains(key)) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  Widget _buildStatsRow() {
+    final missed = _logs.where((l) => l.status == 'skipped').length;
+    return Row(
+      children: [
+        Expanded(
+          child: _buildStatCard(
+            'Adherence (30d)',
+            _logs.isEmpty ? 'No data' : '${_adherenceRate.toStringAsFixed(0)}%',
+            Icons.trending_up,
+            AppTheme.successGreen,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildStatCard(
+            'Streak',
+            _logs.isEmpty ? 'No data' : '$_streak day${_streak == 1 ? '' : 's'}',
+            Icons.local_fire_department,
+            AppTheme.accentCoral,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildStatCard(
+            'Missed (30d)',
+            _logs.isEmpty ? 'No data' : '$missed',
+            Icons.event_busy,
+            AppTheme.warningAmber,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatCard(
+      String title, String value, IconData icon, Color color) {
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(color: color, fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentActivity() {
+    if (_logs.isEmpty) {
+      return Card(
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: Text(
+              'No activity recorded yet. Stats appear after the patient '
+              'logs doses in their app.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: AppTheme.subtleGrey),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final recent = _logs.take(7).toList();
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        children: [
+          for (int i = 0; i < recent.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            ListTile(
+              dense: true,
+              leading: Icon(
+                recent[i].status == 'taken'
+                    ? Icons.check_circle_outline
+                    : Icons.cancel_outlined,
+                color: recent[i].status == 'taken'
+                    ? AppTheme.successGreen
+                    : AppTheme.accentCoral,
+                size: 22,
+              ),
+              title: Text(recent[i].medicationName),
+              subtitle: Text(
+                DateFormat('EEE, MMM d · h:mm a')
+                    .format(recent[i].scheduledTime),
+              ),
+              trailing: Text(
+                recent[i].status == 'taken' ? 'Taken' : 'Skipped',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: recent[i].status == 'taken'
+                      ? AppTheme.successGreen
+                      : AppTheme.accentCoral,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
