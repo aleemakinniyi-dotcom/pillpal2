@@ -235,6 +235,20 @@ create table public.user_profiles (
 - Theme preference persisted locally and applied immediately without restart.
 - **Export & Backup**: generates a full JSON export of all local data, shares it as a file, and simultaneously saves it to the `backup` column in Supabase for cloud redundancy.
 - **Import**: restore data from a previously exported JSON file.
+- **Account mode switching**: a user can switch between patient and doctor mode from Settings. The two modes store fully separate data (patient data is keyed by the user's ID in medications and logs; doctor data is keyed by the same ID in the connections and notifications tables), so switching hides one dataset and shows the other without deleting anything. While in patient mode a doctor is hidden from doctor search, but existing patient connections remain intact.
+
+### 7.7 Doctor-Patient Module (v2)
+- Two account roles chosen at profile setup: **Patient** or **Doctor**.
+- Patients search for doctors by name or email and send connection requests; doctors accept or decline from their dashboard.
+- Connected doctors see the patient's active medications, including remaining pill counts, synced from the patient's device to the `patient_medications` table.
+- Doctors prescribe medications directly into a connected patient's list (`prescribed_by` records the prescriber).
+- Automatic **low-stock alerts** notify the doctor when a connected patient's medication drops to 7 pills or fewer.
+- All cross-user access is enforced server-side with PostgreSQL Row Level Security: a doctor can only read data of patients with an active connection, and patients control connections entirely.
+
+### 7.8 Auth Flow Hardening
+- Unverified users who sign in are routed to the verification screen and a fresh OTP is automatically re-sent.
+- Signing up with an already-verified email is detected (via Supabase's anti-enumeration response) and routed to sign-in instead of a dead-end verification screen.
+- Auth emails are delivered through custom SMTP (Brevo), which is required on the Supabase free tier for OTP-code templates and unrestricted recipients.
 
 ---
 

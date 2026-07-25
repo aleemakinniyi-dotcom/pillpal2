@@ -6,6 +6,7 @@ import '../models/doctor_notification.dart';
 import '../models/doctor_patient_connection.dart';
 import '../services/doctor_patient_service.dart';
 import 'patient_detail_screen.dart';
+import 'settings_screen.dart';
 
 class DoctorDashboardScreen extends StatefulWidget {
   const DoctorDashboardScreen({super.key});
@@ -120,6 +121,12 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               icon: const Icon(Icons.notifications_outlined),
               onPressed: () => _showNotificationsSheet([]),
             ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SettingsScreen()))
+                .then((_) => _load()),
+          ),
         ],
       ),
       body: _isLoading

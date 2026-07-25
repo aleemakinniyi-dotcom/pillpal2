@@ -463,6 +463,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _switchRole() async {
+    final profile = _userProfile;
+    if (profile == null) return;
+
+    final toDoctor = profile.role == 'patient';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(toDoctor ? 'Switch to Doctor Mode?' : 'Switch to Patient Mode?'),
+        content: Text(toDoctor
+            ? 'You will see the doctor dashboard with your patients and alerts. '
+                'Your personal medication data is kept safe and will return when '
+                'you switch back.'
+            : 'You will see the patient home screen with medications and reminders. '
+                'Your patient connections are kept safe and will return when you '
+                'switch back. While in patient mode, new patients cannot find you '
+                'in doctor search.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Switch')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final updated = profile.copyWith(
+        role: toDoctor ? 'doctor' : 'patient',
+        updatedAt: DateTime.now(),
+      );
+      await _authService.updateUserProfile(updated);
+      await _dbService.updateUserProfile(updated);
+      if (mounted) {
+        setState(() => _userProfile = updated);
+        // Invalidate AuthGate's cached profile, then return to root so it
+        // re-routes to the correct home for the new role.
+        profileRefreshTick.value++;
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ErrorHelper.friendly(e)),
+          backgroundColor: AppTheme.accentCoral,
+        ));
+      }
+    }
+  }
+
   Future<void> _setThemeMode(ThemeMode mode) async {
     themeModeNotifier.value = mode;
     final prefs = await SharedPreferences.getInstance();
@@ -522,6 +576,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _openEditProfileSheet,
                       ),
+                      if (_userProfile != null) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            _userProfile!.isDoctor
+                                ? Icons.person_outline
+                                : Icons.medical_services_outlined,
+                            color: AppTheme.primaryBlue,
+                          ),
+                          title: Text(_userProfile!.isDoctor
+                              ? 'Switch to Patient Mode'
+                              : 'Switch to Doctor Mode'),
+                          subtitle: Text(_userProfile!.isDoctor
+                              ? 'Currently in doctor mode'
+                              : 'Currently in patient mode'),
+                          trailing: const Icon(Icons.swap_horiz),
+                          onTap: _switchRole,
+                        ),
+                      ],
                     ],
                   ),
                 ),

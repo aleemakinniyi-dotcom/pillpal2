@@ -21,6 +21,11 @@ final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(
   ThemeMode.system,
 );
 
+/// Bumped whenever the user's profile changes in a way that affects
+/// routing (e.g. switching between doctor and patient mode), so AuthGate
+/// refetches the profile instead of serving its cached copy.
+final ValueNotifier<int> profileRefreshTick = ValueNotifier(0);
+
 /// Background notification handler — must be top-level, runs in its own isolate.
 /// Handles action buttons (Mark as Taken, Snooze) when the app is not in foreground.
 @pragma('vm:entry-point')
@@ -165,6 +170,22 @@ class _AuthGateState extends State<AuthGate> {
   // Cache the profile future so it isn't recreated on every rebuild
   Future<UserProfile?>? _profileFuture;
   String? _lastUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    profileRefreshTick.addListener(_invalidateProfileCache);
+  }
+
+  @override
+  void dispose() {
+    profileRefreshTick.removeListener(_invalidateProfileCache);
+    super.dispose();
+  }
+
+  void _invalidateProfileCache() {
+    if (mounted) setState(() => _profileFuture = null);
+  }
 
   Future<UserProfile?> _getProfileFor(String userId) {
     if (_profileFuture == null || _lastUserId != userId) {
