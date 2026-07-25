@@ -6,6 +6,7 @@ import '../core/utils/error_helper.dart';
 import '../models/medication.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
+import '../services/doctor_patient_service.dart';
 import '../services/notification_service.dart';
 
 class AddMedicationScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   final _nameController = TextEditingController();
   final _dosageController = TextEditingController();
   final _totalPillsController = TextEditingController();
+  final _remainingPillsController = TextEditingController();
   final _notesController = TextEditingController();
   final _authService = AuthService();
   final _dbService = DatabaseService.instance;
@@ -59,6 +61,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     _startDate = med.startDate;
     _endDate = med.endDate;
     _totalPillsController.text = med.totalPills?.toString() ?? '';
+    _remainingPillsController.text = med.remainingPills?.toString() ?? '';
     _notesController.text = med.notes ?? '';
     _prescriptionImagePath = med.prescriptionImagePath;
     _reminderTimes = med.reminderTimes.map((time) {
@@ -73,6 +76,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     _nameController.dispose();
     _dosageController.dispose();
     _totalPillsController.dispose();
+    _remainingPillsController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -131,6 +135,16 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       return;
     }
 
+    if (_endDate != null && _endDate!.isBefore(_startDate)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('End date cannot be before the start date'),
+          backgroundColor: AppTheme.accentCoral,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
@@ -156,18 +170,33 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         startDate: _startDate,
         endDate: _endDate,
         totalPills: totalPills,
-        remainingPills: widget.medication?.remainingPills ?? totalPills,
+        // On edit the patient can correct the remaining count, which is how
+        // a refill is recorded; falls back to the previous value.
+        remainingPills: _remainingPillsController.text.isNotEmpty
+            ? int.tryParse(_remainingPillsController.text)
+            : (widget.medication?.remainingPills ?? totalPills),
         prescriptionImagePath: _prescriptionImagePath,
         notes: _notesController.text.isNotEmpty
             ? _notesController.text.trim()
             : null,
-        status: 'active',
+        // Preserve a paused or completed state instead of silently
+        // reactivating, and keep the prescribing doctor on record.
+        status: widget.medication?.status ?? 'active',
+        prescribedBy: widget.medication?.prescribedBy,
         createdAt: widget.medication?.createdAt ?? now,
         updatedAt: now,
       );
 
       await _dbService.saveMedication(medication);
-      await _notificationService.scheduleMedicationReminders(medication);
+      if (medication.status == 'active') {
+        await _notificationService.scheduleMedicationReminders(medication);
+      } else {
+        await _notificationService.cancelMedicationReminders(medication.id);
+      }
+      // Push straight away so a connected doctor sees the change without
+      // waiting for the next home-screen load.
+      DoctorPatientService.instance
+          .syncMedications([medication]).catchError((_) {});
 
       if (mounted) {
         Navigator.of(context).pop();
@@ -261,6 +290,19 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                         prefixIcon: Icon(Icons.inventory),
                       ),
                     ),
+                    // Only when editing: lets the patient record a refill.
+                    if (widget.medication != null) ...[
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _remainingPillsController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Remaining Pills/Doses',
+                          prefixIcon: Icon(Icons.medication_liquid),
+                          helperText: 'Update this after a refill',
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
