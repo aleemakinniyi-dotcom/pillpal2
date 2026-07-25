@@ -22,6 +22,25 @@ class NotificationService {
 
   NotificationService._init();
 
+  /// iOS requires action buttons to be registered as categories at init
+  /// time (unlike Android, where they are declared per-notification).
+  /// Both medication notification styles reference this category.
+  static const String _iosMedicationCategoryId = 'medication_actions';
+
+  static final List<DarwinNotificationCategory> _iosCategories = [
+    DarwinNotificationCategory(
+      _iosMedicationCategoryId,
+      actions: [
+        DarwinNotificationAction.plain(
+          'mark_taken',
+          'Mark as Taken',
+          options: {DarwinNotificationActionOption.foreground},
+        ),
+        DarwinNotificationAction.plain('snooze', 'Snooze 10 min'),
+      ],
+    ),
+  ];
+
   // ── Timezone helper ──────────────────────────────────────────────────────
 
   /// Ensures timezone data is initialized before any tz.local access.
@@ -50,14 +69,15 @@ class NotificationService {
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
-    const iosSettings = DarwinInitializationSettings(
+    final iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
+      notificationCategories: _iosCategories,
     );
 
     await _notifications.initialize(
-      settings: const InitializationSettings(
+      settings: InitializationSettings(
         android: androidSettings,
         iOS: iosSettings,
       ),
@@ -127,6 +147,7 @@ class NotificationService {
         presentAlert: true,
         presentBadge: true,
         presentSound: true,
+        categoryIdentifier: _iosMedicationCategoryId,
       ),
     );
   }
@@ -168,6 +189,7 @@ class NotificationService {
         presentBadge: true,
         presentSound: true,
         interruptionLevel: InterruptionLevel.timeSensitive,
+        categoryIdentifier: _iosMedicationCategoryId,
       ),
     );
   }
@@ -246,12 +268,22 @@ class NotificationService {
     final parts = payload.split('|');
     if (parts.length < 4) return;
 
-    // Also ensure the plugin is initialized in this isolate
+    // Also ensure the plugin is initialized in this isolate (both platforms;
+    // this runs in the background isolate where init() never ran)
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
+    final iosSettings = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+      notificationCategories: _iosCategories,
+    );
     await _notifications.initialize(
-      settings: const InitializationSettings(android: androidSettings),
+      settings: InitializationSettings(
+        android: androidSettings,
+        iOS: iosSettings,
+      ),
     );
 
     final isAlarm = reminderStyle == ReminderStyle.alarm;
