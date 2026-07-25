@@ -16,15 +16,15 @@ max_rows = 1000
 [db]
 # Port to use for the local database URL.
 port = 54322
-
-[db.seed]
-enabled = true
-sql_paths = ["./seed/*.sql"]
 # Port used by db diff command to initialise the shadow database.
 shadow_port = 54320
 # The database major version to use. This has to be the same as your remote database. Run
 # `SHOW server_version;` on the remote database to check.
 major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed/*.sql"]
 
 [studio]
 enabled = true
