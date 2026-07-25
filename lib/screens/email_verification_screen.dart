@@ -11,11 +11,15 @@ class EmailVerificationScreen extends StatefulWidget {
   final String email;
   // If name is provided it means we came from sign-up and need profile setup
   final String? name;
+  // True when arriving from sign-in with an unverified account: the original
+  // signup code has long expired, so send a fresh one automatically.
+  final bool autoResend;
 
   const EmailVerificationScreen({
     super.key,
     required this.email,
     this.name,
+    this.autoResend = false,
   });
 
   @override
@@ -32,6 +36,15 @@ class _EmailVerificationScreenState
   bool _canResend = true;
   int _resendCountdown = 0;
   Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoResend) {
+      // Send a fresh code as soon as the screen appears
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handleResend());
+    }
+  }
 
   @override
   void dispose() {

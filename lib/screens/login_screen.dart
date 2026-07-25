@@ -44,10 +44,18 @@ class _LoginScreenState extends State<LoginScreen> {
         // Sign them back out so the session doesn't linger
         await _authService.signOut();
         if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Your email is not verified yet. Sending you a new code now.'),
+            backgroundColor: AppTheme.warningAmber,
+          ),
+        );
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => EmailVerificationScreen(
               email: _emailController.text.trim(),
+              autoResend: true,
             ),
           ),
         );

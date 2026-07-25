@@ -43,8 +43,27 @@ class _SignupScreenState extends State<SignupScreen> {
       );
 
       if (mounted) {
-        if (response.user != null &&
-            response.user!.emailConfirmedAt == null) {
+        final user = response.user;
+
+        // When the email is already registered AND verified, Supabase returns
+        // an obfuscated user with an empty identities list (anti-enumeration).
+        // Sending such a user to the verify screen would trap them: no code
+        // can ever arrive. Route them to sign in instead.
+        final alreadyRegistered =
+            user != null && (user.identities == null || user.identities!.isEmpty);
+
+        if (alreadyRegistered) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'An account with this email already exists. Please sign in.'),
+              backgroundColor: AppTheme.warningAmber,
+            ),
+          );
+          Navigator.of(context).pop(); // back to login
+        } else if (user != null && user.emailConfirmedAt == null) {
+          // New signup, or an existing unverified account. Either way
+          // Supabase has just emailed a fresh code.
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
               builder: (_) => EmailVerificationScreen(
