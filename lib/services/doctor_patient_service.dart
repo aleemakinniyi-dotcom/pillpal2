@@ -4,6 +4,7 @@ import '../models/doctor_notification.dart';
 import '../models/doctor_patient_connection.dart';
 import '../models/medication.dart';
 import '../models/medication_log.dart';
+import '../models/refill_request.dart';
 import '../models/user_profile.dart';
 
 class DoctorPatientService {
@@ -174,6 +175,78 @@ class DoctorPatientService {
         .order('scheduled_time', ascending: false)
         .limit(500);
     return (rows as List).map((r) => MedicationLog.fromJson(r)).toList();
+  }
+
+  // ── Refill requests ───────────────────────────────────────────
+
+  /// True if this medication already has an unresolved refill request.
+  Future<bool> hasPendingRefill(String medicationId) async {
+    final rows = await _db
+        .from('refill_requests')
+        .select('id')
+        .eq('medication_id', medicationId)
+        .eq('status', 'pending')
+        .limit(1);
+    return (rows as List).isNotEmpty;
+  }
+
+  /// Patient requests a refill; one request per actively connected doctor.
+  Future<void> requestRefill(Medication medication) async {
+    final patientId = _db.auth.currentUser!.id;
+    final connections = await getPatientConnections();
+    final activeDoctors =
+        connections.where((c) => c.status == 'active').toList();
+    if (activeDoctors.isEmpty) {
+      throw Exception(
+          'No connected doctor to send the refill request to. Connect a doctor first.');
+    }
+    await _db.from('refill_requests').insert(activeDoctors
+        .map((c) => {
+              'patient_id': patientId,
+              'doctor_id': c.doctorId,
+              'medication_id': medication.id,
+              'medication_name': medication.name,
+            })
+        .toList());
+  }
+
+  /// Doctor fetches their pending refill requests (with patient names).
+  Future<List<RefillRequest>> getDoctorRefillRequests() async {
+    final userId = _db.auth.currentUser!.id;
+    final rows = await _db
+        .from('refill_requests')
+        .select('*, patient:user_profiles!patient_id(name)')
+        .eq('doctor_id', userId)
+        .eq('status', 'pending')
+        .order('created_at');
+    return (rows as List).map((r) => RefillRequest.fromJson(r)).toList();
+  }
+
+  /// Doctor approves or denies a refill request.
+  Future<void> resolveRefillRequest(String requestId, String status) async {
+    await _db.from('refill_requests').update({
+      'status': status,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', requestId);
+  }
+
+  /// Patient fetches resolved requests they have not acknowledged yet.
+  Future<List<RefillRequest>> getMyRefillResolutions() async {
+    final userId = _db.auth.currentUser!.id;
+    final rows = await _db
+        .from('refill_requests')
+        .select('*, doctor:user_profiles!doctor_id(name)')
+        .eq('patient_id', userId)
+        .neq('status', 'pending')
+        .eq('acknowledged', false)
+        .order('updated_at', ascending: false);
+    return (rows as List).map((r) => RefillRequest.fromJson(r)).toList();
+  }
+
+  Future<void> acknowledgeRefill(String requestId) async {
+    await _db
+        .from('refill_requests')
+        .update({'acknowledged': true}).eq('id', requestId);
   }
 
   // ── Notifications ─────────────────────────────────────────────

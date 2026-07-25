@@ -29,6 +29,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _allergiesController = TextEditingController();
   final _emergencyContactController = TextEditingController();
   final _emergencyPhoneController = TextEditingController();
+  final _specialtyController = TextEditingController();
+  final _clinicController = TextEditingController();
   final _authService = AuthService();
   final _dbService = DatabaseService.instance;
   bool _isLoading = false;
@@ -41,6 +43,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _allergiesController.dispose();
     _emergencyContactController.dispose();
     _emergencyPhoneController.dispose();
+    _specialtyController.dispose();
+    _clinicController.dispose();
     super.dispose();
   }
 
@@ -98,6 +102,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             : null,
         emergencyContactPhone: _emergencyPhoneController.text.isNotEmpty
             ? _emergencyPhoneController.text.trim()
+            : null,
+        specialty: _role == 'doctor' && _specialtyController.text.isNotEmpty
+            ? _specialtyController.text.trim()
+            : null,
+        clinic: _role == 'doctor' && _clinicController.text.isNotEmpty
+            ? _clinicController.text.trim()
             : null,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -188,6 +198,49 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (_role == 'doctor') ...[
+                    Card(
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Practice Details',
+                                style:
+                                    Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Shown to patients when they search for you.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _specialtyController,
+                              decoration: const InputDecoration(
+                                labelText: 'Specialty (Optional)',
+                                prefixIcon:
+                                    Icon(Icons.medical_information_outlined),
+                                hintText: 'e.g. Cardiology, General Practice',
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _clinicController,
+                              decoration: const InputDecoration(
+                                labelText: 'Clinic / Hospital (Optional)',
+                                prefixIcon:
+                                    Icon(Icons.local_hospital_outlined),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Text(
                     'Personalise your experience',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(

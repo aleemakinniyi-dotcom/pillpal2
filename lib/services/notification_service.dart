@@ -231,6 +231,8 @@ class NotificationService {
         ? '⏰ Time to take ${medication.name}!'
         : '💊 Time to take ${medication.name}';
 
+    final body = '${medication.dosage} · ${medication.type}';
+
     for (int i = 0; i < medication.reminderTimes.length; i++) {
       final parts = medication.reminderTimes[i].split(':');
       if (parts.length < 2) continue;
@@ -247,27 +249,76 @@ class NotificationService {
         hour,
         minute,
       );
-
       if (scheduled.isBefore(now)) {
         scheduled = scheduled.add(const Duration(days: 1));
       }
 
-      await _notifications.zonedSchedule(
-        id: _medId(medication.id, i),
-        title: title,
-        body: '${medication.dosage} · ${medication.type}',
-        payload: payload,
-        scheduledDate: scheduled,
-        notificationDetails: details,
-        androidScheduleMode: scheduleMode,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+      if (medication.schedule == 'Weekly') {
+        // Repeat on the weekday the medication was started.
+        while (scheduled.weekday != medication.startDate.weekday) {
+          scheduled = scheduled.add(const Duration(days: 1));
+        }
+        await _notifications.zonedSchedule(
+          id: _medId(medication.id, i),
+          title: title,
+          body: body,
+          payload: payload,
+          scheduledDate: scheduled,
+          notificationDetails: details,
+          androidScheduleMode: scheduleMode,
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        );
+      } else if (medication.schedule == 'Every other day') {
+        // No native every-other-day repeat exists, so schedule the next
+        // 15 occurrences (30 days) as one-shots. They are refreshed every
+        // time this method runs (app open, medication edit, style change).
+        final startDay = DateTime(
+          medication.startDate.year,
+          medication.startDate.month,
+          medication.startDate.day,
+        );
+        final daysSinceStart = DateTime(
+          scheduled.year,
+          scheduled.month,
+          scheduled.day,
+        ).difference(startDay).inDays;
+        if (daysSinceStart % 2 != 0) {
+          scheduled = scheduled.add(const Duration(days: 1));
+        }
+        for (int k = 0; k < 15; k++) {
+          final occurrence = scheduled.add(Duration(days: 2 * k));
+          await _notifications.zonedSchedule(
+            // Slots 24+ namespace the one-shots away from repeating ids
+            id: _medId(medication.id, 24 + i * 16 + k),
+            title: title,
+            body: body,
+            payload: payload,
+            scheduledDate: occurrence,
+            notificationDetails: details,
+            androidScheduleMode: scheduleMode,
+          );
+        }
+      } else {
+        // 'Daily' and 'Custom': repeat every day at this time.
+        await _notifications.zonedSchedule(
+          id: _medId(medication.id, i),
+          title: title,
+          body: body,
+          payload: payload,
+          scheduledDate: scheduled,
+          notificationDetails: details,
+          androidScheduleMode: scheduleMode,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+      }
     }
   }
 
   Future<void> cancelMedicationReminders(
     String medicationId, {
-    int maxSlots = 24,
+    // Covers repeating slots (0-23) and every-other-day one-shots
+    // (24 + timeIndex * 16 + occurrence) for up to 6 reminder times.
+    int maxSlots = 120,
   }) async {
     for (int i = 0; i < maxSlots; i++) {
       await _notifications.cancel(id: _medId(medicationId, i));

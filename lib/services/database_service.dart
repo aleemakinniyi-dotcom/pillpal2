@@ -24,7 +24,7 @@ class DatabaseService {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -48,6 +48,15 @@ class DatabaseService {
             'ALTER TABLE medications ADD COLUMN prescribed_by TEXT');
       } catch (_) {}
     }
+    if (oldVersion < 4) {
+      // Doctor profile fields (specialty, clinic)
+      try {
+        await db.execute('ALTER TABLE user_profile ADD COLUMN specialty TEXT');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE user_profile ADD COLUMN clinic TEXT');
+      } catch (_) {}
+    }
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -63,6 +72,8 @@ class DatabaseService {
         emergency_contact TEXT,
         emergency_contact_phone TEXT,
         avatar_url TEXT,
+        specialty TEXT,
+        clinic TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )

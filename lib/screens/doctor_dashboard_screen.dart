@@ -5,7 +5,9 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/error_helper.dart';
 import '../models/doctor_notification.dart';
 import '../models/doctor_patient_connection.dart';
+import '../models/refill_request.dart';
 import '../services/doctor_patient_service.dart';
+import '../services/notification_service.dart';
 import 'patient_detail_screen.dart';
 import 'settings_screen.dart';
 
@@ -21,6 +23,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
 
   List<DoctorPatientConnection> _connections = [];
   List<DoctorNotification> _notifications = [];
+  List<RefillRequest> _refillRequests = [];
   bool _isLoading = true;
 
   @override
@@ -39,6 +42,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       final results = await Future.wait([
         _service.getDoctorConnections(),
         _service.getDoctorNotifications(),
+        _service.getDoctorRefillRequests(),
       ]);
       if (mounted) {
         setState(() {
@@ -49,8 +53,27 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                   (n.type == 'low_stock' && showLowStock) ||
                   (n.type == 'missed_doses' && showMissedDoses))
               .toList();
+          _refillRequests = results[2] as List<RefillRequest>;
           _isLoading = false;
         });
+      }
+
+      // Fire a local notification for alerts not yet brought to the
+      // doctor's attention (device-level tracking, once per alert).
+      final unreadIds =
+          _notifications.where((n) => !n.read).map((n) => n.id).toSet();
+      final alreadyNotified =
+          (prefs.getStringList('doc_notified_alert_ids') ?? []).toSet();
+      final fresh = unreadIds.difference(alreadyNotified);
+      if (fresh.isNotEmpty) {
+        await NotificationService.instance.showInstantNotification(
+          'PillPal',
+          fresh.length == 1
+              ? 'You have a new patient alert.'
+              : 'You have ${fresh.length} new patient alerts.',
+        );
+        await prefs.setStringList('doc_notified_alert_ids',
+            unreadIds.union(alreadyNotified).take(200).toList());
       }
     } catch (e) {
       if (mounted) {
@@ -153,6 +176,13 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                     ...pending.map((c) => _buildPendingCard(c)),
                     const SizedBox(height: 24),
                   ],
+                  if (_refillRequests.isNotEmpty) ...[
+                    Text('Refill Requests',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    ..._refillRequests.map((r) => _buildRefillCard(r)),
+                    const SizedBox(height: 24),
+                  ],
                   Text('Active Patients',
                       style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 12),
@@ -221,6 +251,62 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               },
               style: TextButton.styleFrom(foregroundColor: AppTheme.accentCoral),
               child: const Text('Decline'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _resolveRefill(RefillRequest request, String status) async {
+    try {
+      await _service.resolveRefillRequest(request.id, status);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(status == 'approved'
+              ? 'Refill approved. The patient will be notified.'
+              : 'Refill declined. The patient will be notified.'),
+          backgroundColor: status == 'approved'
+              ? AppTheme.successGreen
+              : AppTheme.warningAmber,
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ErrorHelper.friendly(e)),
+          backgroundColor: AppTheme.accentCoral,
+        ));
+      }
+    }
+  }
+
+  Widget _buildRefillCard(RefillRequest request) {
+    return Card(
+      elevation: 1,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0x22FFA000),
+          child: Icon(Icons.local_pharmacy_outlined,
+              color: AppTheme.warningAmber),
+        ),
+        title: Text(request.medicationName),
+        subtitle: Text('Requested by ${request.patientName ?? "patient"}'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              onPressed: () => _resolveRefill(request, 'approved'),
+              child: const Text('Approve'),
+            ),
+            TextButton(
+              onPressed: () => _resolveRefill(request, 'denied'),
+              style:
+                  TextButton.styleFrom(foregroundColor: AppTheme.accentCoral),
+              child: const Text('Deny'),
             ),
           ],
         ),

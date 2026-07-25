@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/error_helper.dart';
 import '../models/doctor_appointment.dart';
@@ -107,6 +108,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _isLoading = false;
         });
       }
+
+      // Best-effort background checks; failures never block the home screen
+      _checkMissedDoses(medications, monthLogs).catchError((_) {});
+      _checkRefillResolutions().catchError((_) {});
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -188,6 +193,98 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     } catch (_) {
       // Offline or Supabase unreachable: local data still loads normally.
+    }
+  }
+
+  /// Detects medications with 2+ consecutive fully-missed days and alerts
+  /// connected doctors, at most once per day per medication.
+  Future<void> _checkMissedDoses(
+      List<Medication> medications, List<MedicationLog> monthLogs) async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final todayKey = '${now.year}-${now.month}-${now.day}';
+
+    for (final med in medications) {
+      if (med.reminderTimes.isEmpty) continue;
+      // Only consider medications that started at least 2 days ago
+      if (now.difference(med.startDate).inDays < 2) continue;
+
+      int consecutiveMissedDays = 0;
+      for (int d = 1; d <= 3; d++) {
+        final day = now.subtract(Duration(days: d));
+        final takenThatDay = monthLogs.any((l) =>
+            l.medicationId == med.id &&
+            l.status == 'taken' &&
+            l.scheduledTime.year == day.year &&
+            l.scheduledTime.month == day.month &&
+            l.scheduledTime.day == day.day);
+        if (takenThatDay) break;
+        consecutiveMissedDays++;
+      }
+
+      if (consecutiveMissedDays >= 2) {
+        final throttleKey = 'missed_notified_${med.id}';
+        if (prefs.getString(throttleKey) == todayKey) continue;
+        await _dpService.notifyMissedDoses(
+            med, consecutiveMissedDays * med.reminderTimes.length);
+        await prefs.setString(throttleKey, todayKey);
+      }
+    }
+  }
+
+  /// Surfaces approved/denied refill outcomes to the patient once each.
+  Future<void> _checkRefillResolutions() async {
+    final resolutions = await _dpService.getMyRefillResolutions();
+    if (resolutions.isEmpty || !mounted) return;
+
+    final first = resolutions.first;
+    final approved = first.status == 'approved';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Dr. ${first.doctorName ?? "your doctor"} '
+          '${approved ? "approved" : "declined"} your refill request for '
+          '${first.medicationName}.'
+          '${approved ? " Update your pill count once you have the refill." : ""}',
+        ),
+        backgroundColor:
+            approved ? AppTheme.successGreen : AppTheme.warningAmber,
+        duration: const Duration(seconds: 5),
+      ),
+    );
+    for (final r in resolutions) {
+      await _dpService.acknowledgeRefill(r.id);
+    }
+  }
+
+  Future<void> _requestRefill(Medication medication) async {
+    try {
+      if (await _dpService.hasPendingRefill(medication.id)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('A refill request for this medication is already '
+                'waiting for your doctor.'),
+            backgroundColor: AppTheme.warningAmber,
+          ));
+        }
+        return;
+      }
+      await _dpService.requestRefill(medication);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Refill request sent to your doctor.'),
+          backgroundColor: AppTheme.successGreen,
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.toString().contains('No connected doctor')
+              ? 'Connect a doctor first to request refills.'
+              : ErrorHelper.friendly(e)),
+          backgroundColor: AppTheme.accentCoral,
+        ));
+      }
     }
   }
 
@@ -742,6 +839,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
+            // Refill request shortcut for low-stock medications
+            if (medication.remainingPills != null &&
+                medication.remainingPills! <= 7)
+              Tooltip(
+                message: 'Request refill from your doctor',
+                child: IconButton(
+                  icon: const Icon(Icons.local_pharmacy_outlined),
+                  color: AppTheme.warningAmber,
+                  onPressed: () => _requestRefill(medication),
+                ),
+              ),
             // Action button
             if (isTaken)
               Tooltip(

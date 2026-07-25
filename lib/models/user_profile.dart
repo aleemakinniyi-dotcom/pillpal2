@@ -9,6 +9,8 @@ class UserProfile {
   final String? emergencyContact;
   final String? emergencyContactPhone;
   final String? avatarUrl;
+  final String? specialty; // doctors only
+  final String? clinic; // doctors only
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -25,6 +27,8 @@ class UserProfile {
     this.emergencyContact,
     this.emergencyContactPhone,
     this.avatarUrl,
+    this.specialty,
+    this.clinic,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -41,6 +45,8 @@ class UserProfile {
       'emergency_contact': emergencyContact,
       'emergency_contact_phone': emergencyContactPhone,
       'avatar_url': avatarUrl,
+      'specialty': specialty,
+      'clinic': clinic,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -58,6 +64,8 @@ class UserProfile {
       emergencyContact: json['emergency_contact'] as String?,
       emergencyContactPhone: json['emergency_contact_phone'] as String?,
       avatarUrl: json['avatar_url'] as String?,
+      specialty: json['specialty'] as String?,
+      clinic: json['clinic'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -74,6 +82,8 @@ class UserProfile {
     String? emergencyContact,
     String? emergencyContactPhone,
     String? avatarUrl,
+    String? specialty,
+    String? clinic,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -88,6 +98,8 @@ class UserProfile {
       emergencyContact: emergencyContact ?? this.emergencyContact,
       emergencyContactPhone: emergencyContactPhone ?? this.emergencyContactPhone,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      specialty: specialty ?? this.specialty,
+      clinic: clinic ?? this.clinic,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

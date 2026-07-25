@@ -382,7 +382,11 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
               ),
             ),
             title: Text('Dr. ${doctor.name}'),
-            subtitle: Text(doctor.email),
+            subtitle: Text(doctor.specialty != null
+                ? [doctor.specialty, doctor.clinic]
+                    .where((s) => s != null)
+                    .join(' · ')
+                : doctor.email),
             trailing: _buildConnectButton(doctor, status),
           ),
         );

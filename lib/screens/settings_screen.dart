@@ -167,6 +167,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         TextEditingController(text: _userProfile!.emergencyContact ?? '');
     final phoneController = TextEditingController(
         text: _userProfile!.emergencyContactPhone ?? '');
+    final specialtyController =
+        TextEditingController(text: _userProfile!.specialty ?? '');
+    final clinicController =
+        TextEditingController(text: _userProfile!.clinic ?? '');
     bool isSaving = false;
 
     showModalBottomSheet(
@@ -257,6 +261,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                   ),
+                  if (_userProfile!.isDoctor) ...[
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: specialtyController,
+                      decoration: const InputDecoration(
+                        labelText: 'Specialty',
+                        prefixIcon: Icon(Icons.medical_information_outlined),
+                        hintText: 'e.g. Cardiology, General Practice',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: clinicController,
+                      decoration: const InputDecoration(
+                        labelText: 'Clinic / Hospital',
+                        prefixIcon: Icon(Icons.local_hospital_outlined),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   SizedBox(
                     height: 50,
@@ -294,6 +317,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       phoneController.text.isNotEmpty
                                           ? phoneController.text.trim()
                                           : null,
+                                  specialty:
+                                      specialtyController.text.isNotEmpty
+                                          ? specialtyController.text.trim()
+                                          : null,
+                                  clinic: clinicController.text.isNotEmpty
+                                      ? clinicController.text.trim()
+                                      : null,
                                   updatedAt: DateTime.now(),
                                 );
                                 await _dbService

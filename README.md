@@ -247,6 +247,11 @@ create table public.user_profiles (
 - Doctors see **per-patient adherence stats**: 30-day adherence rate, current streak, missed-dose count, and a recent activity feed, powered by a synced copy of the patient's medication logs.
 - Declined connection requests are shown to the patient with the option to re-request or dismiss.
 - When a doctor removes a patient, the patient sees the connection under an **Ended** section (with reconnect/dismiss options) instead of the doctor silently disappearing; access to the patient's data is revoked server-side the moment the connection ends.
+- **Refill requests**: low-stock medications show a one-tap refill request on the patient home screen; requests appear on the doctor dashboard with Approve/Deny actions, and the outcome is surfaced to the patient on next open.
+- **Missed-dose alerts fire automatically**: when a medication goes 2+ consecutive days without a logged dose, connected doctors are alerted (throttled to once per day per medication).
+- Doctors receive a **device notification** when new patient alerts arrive on their dashboard.
+- Doctor profiles carry **specialty and clinic**, shown in patient search results in place of the raw email address.
+- Reminder schedules are honoured correctly: **Weekly** repeats on the start date's weekday, and **Every other day** schedules 30 days of alternating one-shot reminders refreshed on every app open.
 - All cross-user access is enforced server-side with PostgreSQL Row Level Security: a doctor can only read data of patients with an active connection, and patients control connections entirely.
 
 ### 7.8 Auth Flow Hardening
