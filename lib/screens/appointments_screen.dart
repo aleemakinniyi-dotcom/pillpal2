@@ -3,8 +3,10 @@ import 'package:intl/intl.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/error_helper.dart';
 import '../models/doctor_appointment.dart';
+import '../models/doctor_patient_connection.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
+import '../services/doctor_patient_service.dart';
 import '../services/notification_service.dart';
 
 class AppointmentsScreen extends StatefulWidget {
@@ -20,12 +22,27 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   final _notificationService = NotificationService.instance;
 
   List<DoctorAppointment> _appointments = [];
+  List<DoctorPatientConnection> _connectedDoctors = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _loadAppointments();
+    _loadConnectedDoctors();
+  }
+
+  /// Best-effort: connected doctors power the quick-select chips in the
+  /// add-appointment dialog. Offline just means manual entry.
+  Future<void> _loadConnectedDoctors() async {
+    try {
+      final connections =
+          await DoctorPatientService.instance.getPatientConnections();
+      if (mounted) {
+        setState(() => _connectedDoctors =
+            connections.where((c) => c.status == 'active').toList());
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadAppointments() async {
@@ -67,6 +84,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         ? TimeOfDay.fromDateTime(appointment.appointmentDate)
         : const TimeOfDay(hour: 9, minute: 0);
     bool isSaving = false;
+    // Set when the user picks one of their connected doctors; that doctor
+    // gets an alert when the appointment is saved.
+    String? selectedDoctorId;
 
     await showDialog(
       context: context,
@@ -77,8 +97,44 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (_connectedDoctors.isNotEmpty) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Your doctors',
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: _connectedDoctors
+                          .map((c) => ChoiceChip(
+                                label: Text('Dr. ${c.doctorName ?? "?"}'),
+                                selected: selectedDoctorId == c.doctorId,
+                                onSelected: (_) => setDialogState(() {
+                                  selectedDoctorId = c.doctorId;
+                                  doctorController.text = c.doctorName ?? '';
+                                  if (c.doctorSpecialty != null) {
+                                    specialtyController.text =
+                                        c.doctorSpecialty!;
+                                  }
+                                }),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: doctorController,
+                  onChanged: (_) {
+                    // Manual edits break the link to the selected doctor
+                    if (selectedDoctorId != null) {
+                      setDialogState(() => selectedDoctorId = null);
+                    }
+                  },
                   decoration: const InputDecoration(
                     labelText: 'Doctor Name *',
                     prefixIcon: Icon(Icons.person),
@@ -197,6 +253,20 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           newAppointment.doctorName,
                           newAppointment.appointmentDate,
                         );
+                        // Alert the connected doctor (best-effort)
+                        if (selectedDoctorId != null) {
+                          final when = DateFormat('EEE, MMM d, h:mm a')
+                              .format(fullDateTime);
+                          DoctorPatientService.instance
+                              .notifyDoctor(
+                                doctorId: selectedDoctorId!,
+                                type: 'appointment',
+                                message: isEditing
+                                    ? 'Appointment updated: $when at ${newAppointment.location}.'
+                                    : 'New appointment booked: $when at ${newAppointment.location}.',
+                              )
+                              .catchError((_) {});
+                        }
                         if (context.mounted) {
                           Navigator.of(context).pop();
                           _loadAppointments();

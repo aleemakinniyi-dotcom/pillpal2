@@ -47,11 +47,14 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       if (mounted) {
         setState(() {
           _connections = results[0] as List<DoctorPatientConnection>;
-          // Apply the doctor's alert preferences from Settings
+          // Apply the doctor's alert preferences from Settings.
+          // Types without a preference toggle (e.g. appointments) always show.
           _notifications = (results[1] as List<DoctorNotification>)
-              .where((n) =>
-                  (n.type == 'low_stock' && showLowStock) ||
-                  (n.type == 'missed_doses' && showMissedDoses))
+              .where((n) => n.type == 'low_stock'
+                  ? showLowStock
+                  : n.type == 'missed_doses'
+                      ? showMissedDoses
+                      : true)
               .toList();
           _refillRequests = results[2] as List<RefillRequest>;
           _isLoading = false;
@@ -414,10 +417,14 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                           leading: Icon(
                             n.type == 'low_stock'
                                 ? Icons.medication_outlined
-                                : Icons.warning_amber_rounded,
+                                : n.type == 'appointment'
+                                    ? Icons.calendar_today_outlined
+                                    : Icons.warning_amber_rounded,
                             color: n.type == 'low_stock'
                                 ? AppTheme.warningAmber
-                                : AppTheme.accentCoral,
+                                : n.type == 'appointment'
+                                    ? AppTheme.primaryBlue
+                                    : AppTheme.accentCoral,
                           ),
                           title: Text(n.patientName ?? 'Patient'),
                           subtitle: Text(n.message),

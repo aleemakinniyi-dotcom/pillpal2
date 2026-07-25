@@ -8,6 +8,7 @@ class DoctorPatientConnection {
 
   // Joined fields — populated when fetching with profile data
   final String? doctorName;
+  final String? doctorSpecialty;
   final String? patientName;
   final String? patientEmail;
 
@@ -19,6 +20,7 @@ class DoctorPatientConnection {
     required this.createdAt,
     required this.updatedAt,
     this.doctorName,
+    this.doctorSpecialty,
     this.patientName,
     this.patientEmail,
   });
@@ -34,6 +36,7 @@ class DoctorPatientConnection {
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
       doctorName: doctorProfile?['name'] as String?,
+      doctorSpecialty: doctorProfile?['specialty'] as String?,
       patientName: patientProfile?['name'] as String?,
       patientEmail: patientProfile?['email'] as String?,
     );
@@ -48,6 +51,7 @@ class DoctorPatientConnection {
       createdAt: createdAt,
       updatedAt: updatedAt,
       doctorName: doctorName,
+      doctorSpecialty: doctorSpecialty,
       patientName: patientName,
       patientEmail: patientEmail,
     );

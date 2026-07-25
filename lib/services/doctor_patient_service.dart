@@ -59,7 +59,7 @@ class DoctorPatientService {
     final userId = _db.auth.currentUser!.id;
     final rows = await _db
         .from('doctor_patient_connections')
-        .select('*, doctor:user_profiles!doctor_id(name, email)')
+        .select('*, doctor:user_profiles!doctor_id(name, email, specialty)')
         .eq('patient_id', userId)
         .neq('status', 'removed')
         .order('created_at');
