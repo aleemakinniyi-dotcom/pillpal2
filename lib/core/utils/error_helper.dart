@@ -20,6 +20,11 @@ class ErrorHelper {
     if (msg.contains('weak password') || msg.contains('password should be')) {
       return 'Password is too weak. Use at least 8 characters with a mix of letters and numbers.';
     }
+    if (msg.contains('error sending confirmation email') ||
+        msg.contains('error sending recovery email') ||
+        msg.contains('error sending email')) {
+      return 'We could not send the email. Please try again shortly, or contact support if it keeps happening.';
+    }
     if (msg.contains('timeout') || msg.contains('timed out')) {
       return 'The request timed out. Please try again.';
     }

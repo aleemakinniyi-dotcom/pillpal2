@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - 'supabase/migrations/**'
+      - 'supabase/seed/**'
+  workflow_dispatch:
 
 jobs:
   deploy-migrations:
@@ -25,5 +27,5 @@ jobs:
       - name: Link Supabase project
         run: supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
 
-      - name: Push migrations
-        run: supabase db push
+      - name: Push migrations and seed data
+        run: supabase db push --include-seed --include-all --yes
