@@ -243,6 +243,9 @@ create table public.user_profiles (
 - Connected doctors see the patient's active medications, including remaining pill counts, synced from the patient's device to the `patient_medications` table.
 - Doctors prescribe medications directly into a connected patient's list (`prescribed_by` records the prescriber).
 - Automatic **low-stock alerts** notify the doctor when a connected patient's medication drops to 7 pills or fewer.
+- Doctors control which patient alerts they see via a dedicated **Patient Alerts** section in Settings (low stock, missed doses); preferences are stored on-device and filter the dashboard alert feed.
+- Doctors see **per-patient adherence stats**: 30-day adherence rate, current streak, missed-dose count, and a recent activity feed, powered by a synced copy of the patient's medication logs.
+- Declined connection requests are shown to the patient with the option to re-request or dismiss.
 - All cross-user access is enforced server-side with PostgreSQL Row Level Security: a doctor can only read data of patients with an active connection, and patients control connections entirely.
 
 ### 7.8 Auth Flow Hardening

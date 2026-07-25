@@ -26,12 +26,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isUploadingAvatar = false;
   ReminderStyle _reminderStyle = ReminderStyle.notification;
 
+  // Doctor alert preferences (device-local; filter the dashboard alerts)
+  bool _notifyLowStock = true;
+  bool _notifyMissedDoses = true;
+
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _loadDoctorAlertPrefs();
     // Singleton already has the correct style from main.dart startup
     _reminderStyle = _notificationService.reminderStyle;
+  }
+
+  Future<void> _loadDoctorAlertPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() {
+        _notifyLowStock = prefs.getBool('doc_notify_low_stock') ?? true;
+        _notifyMissedDoses = prefs.getBool('doc_notify_missed_doses') ?? true;
+      });
+    }
+  }
+
+  Future<void> _setDoctorAlertPref(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
   }
 
   Future<void> _setReminderStyle(ReminderStyle style) async {
@@ -725,6 +745,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                // ── Patient alerts (doctors only)
+                if (_userProfile?.isDoctor == true) ...[
+                  Card(
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding:
+                                const EdgeInsets.only(left: 4, bottom: 4),
+                            child: Text('Patient Alerts',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(color: AppTheme.subtleGrey)),
+                          ),
+                          Padding(
+                            padding:
+                                const EdgeInsets.only(left: 4, bottom: 8),
+                            child: Text(
+                              'Choose which alerts about your patients appear '
+                              'on your dashboard.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Low medication stock'),
+                            subtitle: const Text(
+                                'When a patient has 7 or fewer pills left'),
+                            value: _notifyLowStock,
+                            activeThumbColor: AppTheme.primaryBlue,
+                            onChanged: (v) {
+                              setState(() => _notifyLowStock = v);
+                              _setDoctorAlertPref('doc_notify_low_stock', v);
+                            },
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Missed doses'),
+                            subtitle: const Text(
+                                'When a patient skips doses repeatedly'),
+                            value: _notifyMissedDoses,
+                            activeThumbColor: AppTheme.primaryBlue,
+                            onChanged: (v) {
+                              setState(() => _notifyMissedDoses = v);
+                              _setDoctorAlertPref(
+                                  'doc_notify_missed_doses', v);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
                 // ── Cloud backup
                 Card(

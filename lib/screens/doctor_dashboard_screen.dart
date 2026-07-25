@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/error_helper.dart';
 import '../models/doctor_notification.dart';
@@ -31,6 +32,10 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   Future<void> _load() async {
     setState(() => _isLoading = true);
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final showLowStock = prefs.getBool('doc_notify_low_stock') ?? true;
+      final showMissedDoses = prefs.getBool('doc_notify_missed_doses') ?? true;
+
       final results = await Future.wait([
         _service.getDoctorConnections(),
         _service.getDoctorNotifications(),
@@ -38,7 +43,12 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       if (mounted) {
         setState(() {
           _connections = results[0] as List<DoctorPatientConnection>;
-          _notifications = results[1] as List<DoctorNotification>;
+          // Apply the doctor's alert preferences from Settings
+          _notifications = (results[1] as List<DoctorNotification>)
+              .where((n) =>
+                  (n.type == 'low_stock' && showLowStock) ||
+                  (n.type == 'missed_doses' && showMissedDoses))
+              .toList();
           _isLoading = false;
         });
       }
