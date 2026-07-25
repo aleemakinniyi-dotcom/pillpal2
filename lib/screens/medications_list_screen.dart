@@ -4,6 +4,7 @@ import '../core/utils/error_helper.dart';
 import '../models/medication.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
+import '../services/doctor_patient_service.dart';
 import '../services/notification_service.dart';
 import 'add_medication_screen.dart';
 
@@ -136,6 +137,10 @@ class _MedicationsListScreenState extends State<MedicationsListScreen> {
         updatedAt: DateTime.now(),
       );
       await _dbService.updateMedication(updatedMedication);
+      // Push the new status so a connected doctor is not left looking at a
+      // medication the patient has already paused or finished.
+      DoctorPatientService.instance
+          .syncMedications([updatedMedication]).catchError((_) {});
       if (newStatus == 'paused' || newStatus == 'completed') {
         await _notificationService.cancelMedicationReminders(medication.id);
       } else {

@@ -111,6 +111,10 @@ The local database is the primary data store. It is created automatically on fir
 | id | TEXT PK | Matches Supabase auth user ID |
 | email | TEXT | User email |
 | name | TEXT | Full name |
+| username | TEXT | Unique handle, generated server-side |
+| role | TEXT | patient / doctor |
+| specialty | TEXT | Doctors only, optional |
+| clinic | TEXT | Doctors only, optional |
 | age | INTEGER | Optional |
 | medical_conditions | TEXT | Free text, optional |
 | allergies | TEXT | Free text, optional |
@@ -136,6 +140,7 @@ The local database is the primary data store. It is created automatically on fir
 | prescription_image_path | TEXT | Local file path, nullable |
 | notes | TEXT | Nullable |
 | status | TEXT | active / paused / completed |
+| prescribed_by | TEXT | Doctor user ID, null if self-entered |
 | created_at | TEXT | ISO 8601 |
 | updated_at | TEXT | ISO 8601 |
 
@@ -176,23 +181,73 @@ The local database is the primary data store. It is created automatically on fir
 
 ### 6.2 Remote Database (Supabase — PostgreSQL)
 
-**Table: `user_profiles`**
-```sql
-create table public.user_profiles (
-  id uuid not null references auth.users(id),
-  email text not null,
-  name text not null,
-  age integer null,
-  medical_conditions text null,
-  allergies text null,
-  emergency_contact text null,
-  emergency_contact_phone text null,
-  backup text null,          -- JSON string: full data export / backup
-  created_at timestamptz null default now(),
-  updated_at timestamptz null default now(),
-  constraint user_profiles_pkey primary key (id)
-);
-```
+The remote schema is managed entirely through versioned migration files in
+`supabase/migrations/`, applied automatically by GitHub Actions on every push
+to `main`. **Every table has Row Level Security enabled**, so access rules are
+enforced by the database itself rather than by the app; a user hitting the API
+directly is subject to the same restrictions as the UI.
+
+**Table: `user_profiles`** — identity, role, and profile data for both roles.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | text PK | Matches `auth.uid()` |
+| email, name | text | Required |
+| username | text NOT NULL | Unique (case-insensitive index), auto-generated |
+| role | text | `patient` / `doctor`, default `patient` |
+| specialty, clinic | text | Doctors only |
+| age, medical_conditions, allergies | | Patient medical context |
+| emergency_contact, emergency_contact_phone | text | Used by the panic feature |
+| avatar_url | text | Public URL from the `avatars` bucket |
+| backup | text | JSON export of the full local database |
+
+RLS: users read and write only their own row; any authenticated user may read
+profiles where `role = 'doctor'` (doctor search); doctors may additionally read
+the profiles of patients they have a pending or active connection with.
+
+**Table: `doctor_patient_connections`** — the consent record linking the two roles.
+
+| Column | Notes |
+|---|---|
+| doctor_id, patient_id | Unique together |
+| status | `pending` / `active` / `declined` / `removed` / `removed_by_doctor` |
+| initiated_by | `patient` / `doctor`, so each side sees only requests it must act on |
+| doctor_notes | Private clinical notes kept by the doctor |
+
+RLS: patients have full control of their own connections; doctors may read
+their own, update the status, and insert new requests only as themselves with
+`initiated_by = 'doctor'`.
+
+**Table: `patient_medications`** — a synced mirror of the patient's local
+medications so doctors can view and manage them.
+
+RLS: patients have full control of their own rows; doctors may read, insert
+(prescribe), and update (pause/resume/stop) rows belonging to patients with an
+**active** connection only.
+
+**Table: `patient_medication_logs`** — synced dose history powering the doctor's
+adherence statistics. Same RLS shape: patient owns, actively connected doctor reads.
+
+**Table: `doctor_notifications`** — alert feed for doctors.
+Types: `low_stock`, `missed_doses`, `appointment`, `panic`.
+
+**Table: `refill_requests`** — patient-initiated refill asks with
+`pending` / `approved` / `denied` status and an `acknowledged` flag so each
+outcome is surfaced to the patient exactly once.
+
+**Table: `shared_appointments`** — appointments the patient booked with a
+connected doctor, mirrored so the doctor sees an upcoming list.
+
+**Storage bucket: `avatars`** — public read; users may only write to a folder
+matching their own user ID.
+
+**Function: `find_patient_by_username(text)`** — the only way a doctor can
+locate a patient. Declared `SECURITY DEFINER` so it can see rows RLS would
+otherwise hide, but deliberately constrained: it matches the **complete**
+username only (no partial or fuzzy matching), returns **at most one row**, and
+answers only callers whose own profile has `role = 'doctor'`. This prevents
+patient enumeration while still supporting the clinical workflow. See §8.
+
 ---
 
 ## 7. Core Features
@@ -251,6 +306,8 @@ create table public.user_profiles (
 - **Missed-dose alerts fire automatically**: when a medication goes 2+ consecutive days without a logged dose, connected doctors are alerted (throttled to once per day per medication).
 - Doctors receive a **device notification** when new patient alerts arrive on their dashboard.
 - Doctor profiles carry **specialty and clinic**, shown in patient search results in place of the raw email address.
+- Every account has a **unique username**, so patients and doctors with identical names remain distinguishable. Usernames are generated server-side from the display name with a collision counter and can be edited later.
+- **Doctors can add patients** by looking up an exact username the patient shares with them. The patient must approve the request before any data is visible.
 - Reminder schedules are honoured correctly: **Weekly** repeats on the start date's weekday, and **Every other day** schedules 30 days of alternating one-shot reminders refreshed on every app open.
 - Doctors see the patient's **medical information** (age, conditions, allergies, emergency contact) on the patient detail screen, and keep **private clinical notes** per patient.
 - Doctors can **pause, resume, or stop** any visible medication remotely; the patient's app applies the change (and reschedules or cancels reminders) on next open.
@@ -269,6 +326,24 @@ create table public.user_profiles (
 
 ### Local-First Architecture
 The decision to use SQLite as the primary data store — rather than querying Supabase on every screen load — ensures the app remains fully functional offline. Supabase is used for authentication (which requires the internet) and as a backup layer. This trade-off is appropriate for a health app where real-time multi-device sync is not a priority, but reliability is.
+
+### Asymmetric Search: Preventing Patient Enumeration
+Patients search for doctors by name using partial matching, but doctors cannot
+search for patients the same way. This asymmetry is deliberate. A doctor account
+in PillPal is self-declared, so open patient search would let anyone register as
+a doctor and browse a directory of real patients and their email addresses.
+Because the association between a person and a medical app is itself sensitive
+personal data under regimes such as Nigeria's NDPR (and GDPR/HIPAA
+internationally), such a directory would be a serious privacy failure.
+
+The chosen design distinguishes **browsing** from **lookup**. Doctors are
+semi-public professionals advertising a practice, so partial-name search of
+doctors is appropriate. Patients are found only by an **exact username** the
+patient chooses to share, enforced in a `SECURITY DEFINER` database function
+that returns at most one row and refuses non-doctor callers. Consent is
+preserved in both directions: whoever receives the request decides whether to
+accept it. A production deployment would additionally verify doctor credentials
+before granting the role; this is documented as future work in §10.
 
 ### Single Codebase, Two Platforms
 Flutter was chosen over native Android/iOS development to maximise development efficiency and ensure identical behaviour across platforms. A single Dart codebase produces both the Android APK and the iOS IPA, while still allowing platform-specific configuration (e.g. notification permissions, exact alarm permissions on Android 12+).

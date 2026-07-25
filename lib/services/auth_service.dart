@@ -92,7 +92,7 @@ class AuthService {
   /// Inserts the profile and returns the stored row, which carries the
   /// server-generated unique username.
   Future<UserProfile> createUserProfile(UserProfile profile) async {
-    final data = profile.toJson();
+    final data = _remotePayload(profile);
     if (data['username'] == null) data.remove('username');
     final row =
         await _supabase.from('user_profiles').insert(data).select().single();
@@ -102,8 +102,17 @@ class AuthService {
   Future<void> updateUserProfile(UserProfile profile) async {
     await _supabase
         .from('user_profiles')
-        .update(profile.toJson())
+        .update(_remotePayload(profile))
         .eq('id', profile.id);
+  }
+
+  /// toJson() emits local-time strings for the SQLite copy. Postgres reads a
+  /// bare local timestamp as UTC, so restate the timestamps in UTC before
+  /// sending them to the timestamptz columns.
+  Map<String, dynamic> _remotePayload(UserProfile profile) {
+    return profile.toJson()
+      ..['created_at'] = profile.createdAt.toUtc().toIso8601String()
+      ..['updated_at'] = profile.updatedAt.toUtc().toIso8601String();
   }
 
   /// Upload avatar image bytes to Supabase Storage and save URL to profile.

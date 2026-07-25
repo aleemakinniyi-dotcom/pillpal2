@@ -116,7 +116,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // Push local state up on every load. The app lifecycle observer
       // reloads on resume, so anything logged offline syncs as soon as
       // the app is opened with a connection again.
-      _dpService.syncMedications(medications).catchError((_) {});
+      // Sync every medication, not just active ones, so paused and
+      // completed states reach the doctor's view too.
+      _dbService
+          .getMedications(userId)
+          .then((all) => _dpService.syncMedications(all))
+          .catchError((_) {});
       _syncLogsToCloud(userId);
     } catch (e) {
       if (mounted) {
@@ -272,13 +277,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     final first = resolutions.first;
     final approved = first.status == 'approved';
+    // Every resolution is acknowledged below, so summarise the extras
+    // rather than silently swallowing them.
+    final others = resolutions.length - 1;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           'Dr. ${first.doctorName ?? "your doctor"} '
           '${approved ? "approved" : "declined"} your refill request for '
           '${first.medicationName}.'
-          '${approved ? " Update your pill count once you have the refill." : ""}',
+          '${approved ? " Update your pill count once you have the refill." : ""}'
+          '${others > 0 ? " ($others other refill update${others == 1 ? "" : "s"} also resolved.)" : ""}',
         ),
         backgroundColor:
             approved ? AppTheme.successGreen : AppTheme.warningAmber,

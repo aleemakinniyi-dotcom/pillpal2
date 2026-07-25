@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/doctor_notification.dart';
 import '../models/doctor_patient_connection.dart';
@@ -13,16 +14,42 @@ class DoctorPatientService {
 
   SupabaseClient get _db => Supabase.instance.client;
 
+  /// Postgres `timestamptz` reads a bare local-time string as UTC, which
+  /// shifts every synced time by the device's offset. Always send UTC.
+  static String _ts(DateTime d) => d.toUtc().toIso8601String();
+  static String _now() => DateTime.now().toUtc().toIso8601String();
+
   // ── Doctor search ────────────────────────────────────────────
 
   Future<List<UserProfile>> searchDoctors(String query) async {
+    // Commas, parentheses and quotes are structural characters in a
+    // PostgREST or() filter, so strip them rather than letting a typed
+    // comma silently corrupt the query.
+    final safe = query.replaceAll(RegExp(r'[,()"\\%]'), '').trim();
+    if (safe.isEmpty) return [];
     final rows = await _db
         .from('user_profiles')
         .select()
         .eq('role', 'doctor')
-        .or('name.ilike.%$query%,email.ilike.%$query%')
+        .or('name.ilike.%$safe%,username.ilike.%$safe%')
         .limit(20);
     return (rows as List).map((r) => UserProfile.fromJson(r)).toList();
+  }
+
+  /// One-alert-per-day throttle, keyed per medication and alert type, so a
+  /// patient logging several doses does not bury the doctor in duplicates.
+  Future<bool> _shouldAlertToday(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month}-${now.day}';
+    if (prefs.getString(key) == today) return false;
+    await prefs.setString(key, today);
+    return true;
+  }
+
+  Future<void> _clearAlertThrottle(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(key);
   }
 
   // ── Connections ───────────────────────────────────────────────
@@ -35,7 +62,7 @@ class DoctorPatientService {
       'patient_id': patientId,
       'status': 'pending',
       'initiated_by': 'patient',
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': _now(),
     }, onConflict: 'doctor_id,patient_id');
   }
 
@@ -80,7 +107,7 @@ class DoctorPatientService {
     await _db.from('doctor_patient_connections').update({
       'status': 'pending',
       'initiated_by': 'doctor',
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': _now(),
     }).eq('id', existing['id'] as String);
   }
 
@@ -88,7 +115,7 @@ class DoctorPatientService {
   Future<void> updateConnectionStatus(String connectionId, String status) async {
     await _db
         .from('doctor_patient_connections')
-        .update({'status': status, 'updated_at': DateTime.now().toIso8601String()})
+        .update({'status': status, 'updated_at': _now()})
         .eq('id', connectionId);
   }
 
@@ -96,7 +123,7 @@ class DoctorPatientService {
   Future<void> removeConnection(String connectionId) async {
     await _db
         .from('doctor_patient_connections')
-        .update({'status': 'removed', 'updated_at': DateTime.now().toIso8601String()})
+        .update({'status': 'removed', 'updated_at': _now()})
         .eq('id', connectionId);
   }
 
@@ -129,7 +156,7 @@ class DoctorPatientService {
   /// Sync a patient's medications to Supabase so doctors can see them.
   Future<void> syncMedications(List<Medication> medications) async {
     if (medications.isEmpty) return;
-    final now = DateTime.now().toIso8601String();
+    final now = _now();
     final rows = medications.map((m) => {
       'id': m.id,
       'user_id': m.userId,
@@ -138,14 +165,14 @@ class DoctorPatientService {
       'type': m.type,
       'schedule': m.schedule,
       'reminder_times': jsonEncode(m.reminderTimes),
-      'start_date': m.startDate.toIso8601String(),
-      'end_date': m.endDate?.toIso8601String(),
+      'start_date': _ts(m.startDate),
+      'end_date': m.endDate == null ? null : _ts(m.endDate!),
       'total_pills': m.totalPills,
       'remaining_pills': m.remainingPills,
       'notes': m.notes,
       'status': m.status,
       'prescribed_by': m.prescribedBy,
-      'created_at': m.createdAt.toIso8601String(),
+      'created_at': _ts(m.createdAt),
       'updated_at': now,
     }).toList();
     await _db.from('patient_medications').upsert(rows, onConflict: 'id');
@@ -184,7 +211,7 @@ class DoctorPatientService {
 
   /// Doctor prescribes a medication directly to a patient.
   Future<void> prescribeMedication(Medication medication) async {
-    final now = DateTime.now().toIso8601String();
+    final now = _now();
     await _db.from('patient_medications').insert({
       'id': medication.id,
       'user_id': medication.userId,
@@ -193,8 +220,8 @@ class DoctorPatientService {
       'type': medication.type,
       'schedule': medication.schedule,
       'reminder_times': jsonEncode(medication.reminderTimes),
-      'start_date': medication.startDate.toIso8601String(),
-      'end_date': medication.endDate?.toIso8601String(),
+      'start_date': _ts(medication.startDate),
+      'end_date': medication.endDate == null ? null : _ts(medication.endDate!),
       'total_pills': medication.totalPills,
       'remaining_pills': medication.remainingPills,
       'notes': medication.notes,
@@ -216,11 +243,11 @@ class DoctorPatientService {
       'user_id': l.userId,
       'medication_id': l.medicationId,
       'medication_name': l.medicationName,
-      'scheduled_time': l.scheduledTime.toIso8601String(),
-      'taken_time': l.takenTime?.toIso8601String(),
+      'scheduled_time': _ts(l.scheduledTime),
+      'taken_time': l.takenTime == null ? null : _ts(l.takenTime!),
       'status': l.status,
       'notes': l.notes,
-      'created_at': l.createdAt.toIso8601String(),
+      'created_at': _ts(l.createdAt),
     }).toList();
     await _db.from('patient_medication_logs').upsert(rows, onConflict: 'id');
   }
@@ -229,7 +256,7 @@ class DoctorPatientService {
   Future<List<MedicationLog>> getPatientLogs(String patientId,
       {int days = 30}) async {
     final since =
-        DateTime.now().subtract(Duration(days: days)).toIso8601String();
+        _ts(DateTime.now().subtract(Duration(days: days)));
     final rows = await _db
         .from('patient_medication_logs')
         .select()
@@ -258,7 +285,7 @@ class DoctorPatientService {
   Future<void> saveDoctorNotes(String connectionId, String notes) async {
     await _db.from('doctor_patient_connections').update({
       'doctor_notes': notes.isEmpty ? null : notes,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': _now(),
     }).eq('id', connectionId);
   }
 
@@ -276,9 +303,9 @@ class DoctorPatientService {
       'id': appointmentId,
       'patient_id': patientId,
       'doctor_id': doctorId,
-      'appointment_date': appointmentDate.toIso8601String(),
+      'appointment_date': _ts(appointmentDate),
       'location': location,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': _now(),
     }, onConflict: 'id');
   }
 
@@ -293,7 +320,7 @@ class DoctorPatientService {
         .from('shared_appointments')
         .select('*, patient:user_profiles!patient_id(name)')
         .eq('doctor_id', userId)
-        .gte('appointment_date', DateTime.now().toIso8601String())
+        .gte('appointment_date', _now())
         .order('appointment_date')
         .limit(20);
     return (rows as List).cast<Map<String, dynamic>>();
@@ -307,7 +334,7 @@ class DoctorPatientService {
       String medicationId, String status) async {
     await _db.from('patient_medications').update({
       'status': status,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': _now(),
     }).eq('id', medicationId);
   }
 
@@ -323,8 +350,25 @@ class DoctorPatientService {
       throw Exception('No connected doctor to alert.');
     }
 
-    final contact = profile?.emergencyContact;
-    final phone = profile?.emergencyContactPhone;
+    // In an emergency the contact details matter most, so fall back to the
+    // server copy when the local profile is missing or has no contact.
+    var p = profile;
+    if (p == null ||
+        (p.emergencyContact == null && p.emergencyContactPhone == null)) {
+      try {
+        final row = await _db
+            .from('user_profiles')
+            .select()
+            .eq('id', _db.auth.currentUser!.id)
+            .maybeSingle();
+        if (row != null) p = UserProfile.fromJson(row);
+      } catch (_) {
+        // Keep whatever we have; the alert itself still goes out.
+      }
+    }
+
+    final contact = p?.emergencyContact;
+    final phone = p?.emergencyContactPhone;
     final contactInfo = contact != null
         ? ' Emergency contact: $contact${phone != null ? " ($phone)" : ""}.'
         : phone != null
@@ -390,7 +434,7 @@ class DoctorPatientService {
   Future<void> resolveRefillRequest(String requestId, String status) async {
     await _db.from('refill_requests').update({
       'status': status,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': _now(),
     }).eq('id', requestId);
   }
 
@@ -455,11 +499,18 @@ class DoctorPatientService {
   /// Sends a low-stock alert to all active doctors if pills <= threshold.
   Future<void> checkAndNotifyLowStock(Medication medication) async {
     final remaining = medication.remainingPills;
-    final total = medication.totalPills;
-    if (remaining == null || total == null || total == 0) return;
+    // total_pills is irrelevant to the threshold; requiring it here used to
+    // suppress alerts for patients who never entered a pack size.
+    if (remaining == null) return;
 
     const threshold = 7; // notify when 7 or fewer pills remain
-    if (remaining > threshold) return;
+    final throttleKey = 'low_stock_alert_${medication.id}';
+    if (remaining > threshold) {
+      // Refilled: allow the next drop below the threshold to alert again.
+      await _clearAlertThrottle(throttleKey);
+      return;
+    }
+    if (!await _shouldAlertToday(throttleKey)) return;
 
     final connections = await getPatientConnections();
     final activeDoctors = connections.where((c) => c.status == 'active');

@@ -317,8 +317,9 @@ class NotificationService {
   Future<void> cancelMedicationReminders(
     String medicationId, {
     // Covers repeating slots (0-23) and every-other-day one-shots
-    // (24 + timeIndex * 16 + occurrence) for up to 6 reminder times.
-    int maxSlots = 120,
+    // (24 + timeIndex * 16 + occurrence). 200 leaves room for 11 reminder
+    // times; below that, stale one-shots would survive a cancel.
+    int maxSlots = 200,
   }) async {
     for (int i = 0; i < maxSlots; i++) {
       await _notifications.cancel(id: _medId(medicationId, i));
