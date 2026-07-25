@@ -115,6 +115,22 @@ class NotificationService {
         ?.requestPermissions(alert: true, badge: true, sound: true);
   }
 
+  /// Android 14+ revokes USE_FULL_SCREEN_INTENT by default; without the
+  /// runtime grant, alarm-style reminders fire as ordinary notifications
+  /// instead of waking the screen. Opens the system grant page if needed.
+  /// No-op on iOS and on Android versions where the grant is automatic.
+  Future<void> requestFullScreenIntentPermission() async {
+    try {
+      await _notifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestFullScreenIntentPermission();
+    } catch (_) {
+      // Older plugin/OS combinations may not support this call.
+    }
+  }
+
   // ── Notification details factories ───────────────────────────────────────
 
   /// Standard high-priority notification with action buttons.

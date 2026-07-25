@@ -41,6 +41,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await prefs.setString(
         'reminder_style', style == ReminderStyle.alarm ? 'alarm' : 'notification');
 
+    // Android 14+ needs an explicit grant before full-screen alarms can
+    // wake the screen; opens the system settings page if not yet granted.
+    if (style == ReminderStyle.alarm) {
+      await _notificationService.requestFullScreenIntentPermission();
+    }
+
     // Reschedule all active medications so they use the new style.
     try {
       final userId = _authService.currentUserId!;
