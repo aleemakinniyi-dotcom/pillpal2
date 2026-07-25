@@ -329,7 +329,7 @@ class NotificationService {
       await _notifications.zonedSchedule(
         id: '${id}_1h'.hashCode,
         title: '⏰ Appointment in 1 Hour',
-        body: 'Dr. $doctorName at $timeStr — see you soon!',
+        body: 'Dr. $doctorName at $timeStr. See you soon!',
         payload: 'appointment|$id',
         scheduledDate: tz.TZDateTime.from(oneHourBefore, tz.local),
         notificationDetails: details,

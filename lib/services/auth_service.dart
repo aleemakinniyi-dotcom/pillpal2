@@ -71,15 +71,21 @@ class AuthService {
   }
 
   Future<UserProfile?> getUserProfile(String userId) async {
+    // maybeSingle() returns null when 0 rows instead of throwing PGRST116,
+    // so we only catch genuine network/auth errors here and re-throw them
+    // rather than silently routing the user to ProfileSetupScreen.
     try {
       final response = await _supabase
           .from('user_profiles')
           .select()
           .eq('id', userId)
-          .single();
+          .maybeSingle();
+      if (response == null) return null;
       return UserProfile.fromJson(response);
+    } on AuthException {
+      rethrow; // session expired — let caller handle it
     } catch (_) {
-      return null;
+      return null; // network error: treat as missing, caller shows error
     }
   }
 

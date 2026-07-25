@@ -8,7 +8,6 @@ import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
 import '../main.dart';
-import 'login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -57,7 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(style == ReminderStyle.alarm
-              ? 'Alarm mode enabled — reminders will wake your screen'
+              ? 'Alarm mode enabled. Reminders will wake your screen.'
               : 'Notification mode enabled'),
           backgroundColor: AppTheme.successGreen,
           duration: const Duration(seconds: 2),
@@ -85,6 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── Avatar ──────────────────────────────────────────────────────────────
 
   Future<void> _pickAndUploadAvatar() async {
+    if (_userProfile == null) return;
     final picker = ImagePicker();
     final picked = await picker.pickImage(
       source: ImageSource.gallery,
@@ -240,8 +240,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           : () async {
                               setSheetState(() => isSaving = true);
                               try {
-                                final updatedProfile =
-                                    _userProfile!.copyWith(
+                                // Build directly so cleared fields become
+                                // null instead of keeping old values via ??.
+                                final updatedProfile = UserProfile(
+                                  id: _userProfile!.id,
+                                  email: _userProfile!.email,
+                                  role: _userProfile!.role,
+                                  avatarUrl: _userProfile!.avatarUrl,
+                                  createdAt: _userProfile!.createdAt,
                                   name: nameController.text.trim(),
                                   age: ageController.text.isNotEmpty
                                       ? int.tryParse(ageController.text)
@@ -448,11 +454,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true) return;
 
     await _authService.signOut();
+    // Pop back to root (AuthGate). AuthGate's auth stream picks up the
+    // sign-out event and renders LoginScreen — no need to push it manually.
+    // Pushing LoginScreen and removing all routes would destroy AuthGate,
+    // making subsequent sign-in unable to navigate away from LoginScreen.
     if (mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 

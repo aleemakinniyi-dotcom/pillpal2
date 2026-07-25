@@ -9,7 +9,7 @@
 
 ## Abstract
 
-PillPal is a cross-platform mobile application developed to address the widespread problem of poor medication adherence. The application leverages modern mobile technologies to provide intelligent, context-aware medication reminders, detailed adherence analytics, and secure cloud-backed data management. Built using the Flutter framework and integrated with Supabase as its backend-as-a-service provider, PillPal delivers a seamless, reliable experience on both Android and iOS from a single codebase. This project demonstrates the practical application of mobile software engineering principles — including local-first data architecture, real-time push notifications, and secure user authentication — to solve a real-world healthcare problem.
+PillPal is a cross-platform mobile application developed to address the widespread problem of poor medication adherence. The application leverages modern mobile technologies to provide intelligent, context-aware medication reminders, detailed adherence analytics, and secure cloud-backed data management. Built using the Flutter framework and integrated with Supabase as its backend-as-a-service provider, PillPal delivers a seamless, reliable experience on both Android and iOS from a single codebase. Version 2.0 extends the platform with a doctor-patient module, allowing clinicians to monitor adherence, receive low-stock alerts, and prescribe medications directly into a patient's medication list.
 
 ---
 
@@ -39,13 +39,16 @@ There is a clear need for a dedicated, easy-to-use mobile solution that:
 **Aim:** To design and develop a cross-platform mobile application that improves medication adherence through intelligent reminders and data-driven adherence tracking.
 
 **Objectives:**
-1. Implement a secure user authentication system with email verification.
-2. Enable users to register and manage multiple medications with customisable reminder schedules.
+1. Implement a secure user authentication system with email verification and role selection (patient or doctor).
+2. Enable patients to register and manage multiple medications with customisable reminder schedules.
 3. Develop a real-time local notification system that fires accurate, timezone-aware reminders even when the device is idle.
 4. Build an adherence tracking module that computes and visualises daily, weekly, and monthly adherence rates.
 5. Integrate a doctor appointment management module with automatic pre-appointment reminders.
 6. Implement a local-first data storage strategy using SQLite, with Supabase as the cloud synchronisation and backup layer.
-7. Design an accessible, responsive UI that supports both light and dark themes.
+7. Design an accessible, responsive UI that supports both light and dark themes, with no em dashes in user-visible text for cross-platform font compatibility.
+8. Build a doctor-patient connection system: patients search for and connect to their doctor; doctors accept or decline requests.
+9. Allow doctors to prescribe medications directly into a patient's active medication list.
+10. Alert connected doctors when a patient's pill count falls below 7 or when consecutive missed doses are recorded.
 
 ---
 
@@ -57,22 +60,25 @@ PillPal follows a **local-first architecture** — meaning all core data is stor
 ┌─────────────────────────────────────────────┐
 │                  Flutter App                │
 │  ┌──────────────┐    ┌────────────────────┐ │
-│  │  UI Layer    │    │  Service Layer     │ │
-│  │  (Screens)   │◄──►│  - AuthService     │ │
-│  │              │    │  - DatabaseService │ │
-│  └──────────────┘    │  - NotificationSvc │ │
-│                      └────────────────────┘ │
-│  ┌──────────────────────────────────────┐   │
-│  │          Data Layer                  │   │
-│  │  Local: SQLite (sqflite)             │   │
-│  │  Remote: Supabase (PostgreSQL)       │   │
-│  └──────────────────────────────────────┘   │
-└─────────────────────────────────────────────┘
+│  │  UI Layer    │    │  Service Layer          │ │
+│  │  (Screens)   │◄──►│  - AuthService          │ │
+│  │              │    │  - DatabaseService      │ │
+│  └──────────────┘    │  - NotificationService  │ │
+│                      │  - DoctorPatientService │ │
+│                      └─────────────────────────┘ │
+│  ┌──────────────────────────────────────────┐    │
+│  │          Data Layer                      │    │
+│  │  Local:  SQLite (sqflite)                │    │
+│  │  Remote: Supabase (PostgreSQL + RLS)     │    │
+│  └──────────────────────────────────────────┘    │
+└──────────────────────────────────────────────────┘
          │                        │
   Flutter Local             Supabase Cloud
   Notifications             - Auth (JWT)
-  (timezone-aware)          - user_profiles table
-                            - Cloud backup column
+  (timezone-aware)          - user_profiles (role: patient/doctor)
+                            - doctor_patient_connections
+                            - patient_medications (synced)
+                            - doctor_notifications
 ```
 
 ---

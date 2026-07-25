@@ -2,6 +2,7 @@ class UserProfile {
   final String id;
   final String email;
   final String name;
+  final String role; // 'patient' | 'doctor'
   final int? age;
   final String? medicalConditions;
   final String? allergies;
@@ -11,10 +12,13 @@ class UserProfile {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  bool get isDoctor => role == 'doctor';
+
   UserProfile({
     required this.id,
     required this.email,
     required this.name,
+    this.role = 'patient',
     this.age,
     this.medicalConditions,
     this.allergies,
@@ -30,6 +34,7 @@ class UserProfile {
       'id': id,
       'email': email,
       'name': name,
+      'role': role,
       'age': age,
       'medical_conditions': medicalConditions,
       'allergies': allergies,
@@ -46,6 +51,7 @@ class UserProfile {
       id: json['id'] as String,
       email: json['email'] as String,
       name: json['name'] as String,
+      role: json['role'] as String? ?? 'patient',
       age: json['age'] as int?,
       medicalConditions: json['medical_conditions'] as String?,
       allergies: json['allergies'] as String?,
@@ -61,6 +67,7 @@ class UserProfile {
     String? id,
     String? email,
     String? name,
+    String? role,
     int? age,
     String? medicalConditions,
     String? allergies,
@@ -74,6 +81,7 @@ class UserProfile {
       id: id ?? this.id,
       email: email ?? this.email,
       name: name ?? this.name,
+      role: role ?? this.role,
       age: age ?? this.age,
       medicalConditions: medicalConditions ?? this.medicalConditions,
       allergies: allergies ?? this.allergies,

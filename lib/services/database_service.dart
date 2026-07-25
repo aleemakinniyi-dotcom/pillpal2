@@ -24,7 +24,7 @@ class DatabaseService {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -32,14 +32,21 @@ class DatabaseService {
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
-      // Add avatar_url column if upgrading from v1.
-      // Wrapped in try-catch in case the column already exists.
+      try {
+        await db.execute('ALTER TABLE user_profile ADD COLUMN avatar_url TEXT');
+      } catch (_) {}
+    }
+    if (oldVersion < 3) {
+      // Add role to user_profile (default patient for existing users)
       try {
         await db.execute(
-            'ALTER TABLE user_profile ADD COLUMN avatar_url TEXT');
-      } catch (_) {
-        // Column already present — safe to ignore.
-      }
+            "ALTER TABLE user_profile ADD COLUMN role TEXT NOT NULL DEFAULT 'patient'");
+      } catch (_) {}
+      // Add prescribed_by to medications (nullable for self-entered meds)
+      try {
+        await db.execute(
+            'ALTER TABLE medications ADD COLUMN prescribed_by TEXT');
+      } catch (_) {}
     }
   }
 
@@ -49,6 +56,7 @@ class DatabaseService {
         id TEXT PRIMARY KEY,
         email TEXT NOT NULL,
         name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'patient',
         age INTEGER,
         medical_conditions TEXT,
         allergies TEXT,
@@ -76,6 +84,7 @@ class DatabaseService {
         prescription_image_path TEXT,
         notes TEXT,
         status TEXT NOT NULL,
+        prescribed_by TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )
@@ -222,7 +231,8 @@ class DatabaseService {
     );
   }
 
-  Future<List<MedicationLog>> getMedicationLogs(String userId, {DateTime? startDate, DateTime? endDate}) async {
+  Future<List<MedicationLog>> getMedicationLogs(String userId,
+      {DateTime? startDate, DateTime? endDate}) async {
     final db = await database;
     String whereClause = 'user_id = ?';
     List<dynamic> whereArgs = [userId];

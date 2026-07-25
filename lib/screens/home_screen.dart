@@ -7,11 +7,13 @@ import '../models/medication.dart';
 import '../models/medication_log.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
+import '../services/doctor_patient_service.dart';
 import 'add_medication_screen.dart';
 import 'medications_list_screen.dart';
 import 'adherence_tracking_screen.dart';
 import 'appointments_screen.dart';
 import 'settings_screen.dart';
+import 'connect_doctor_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _authService = AuthService();
   final _dbService = DatabaseService.instance;
+  final _dpService = DoctorPatientService.instance;
 
   List<Medication> _todaysMedications = [];
   List<MedicationLog> _todaysLogs = [];
@@ -176,7 +179,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           updatedAt: now,
         );
         await _dbService.updateMedication(updated);
-        // Refresh medications list quietly in background
+
+        // Sync to Supabase and check low-stock threshold for connected doctors.
+        // Both are best-effort: failures are non-fatal and silently ignored.
+        final allMeds = await _dbService.getActiveMedications(userId);
+        _dpService.syncMedications(allMeds).catchError((_) {});
+        _dpService.checkAndNotifyLowStock(updated).catchError((_) {});
+
         _loadData(showSpinner: false);
       }
 
@@ -399,7 +408,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Next: Dr. ${_upcomingAppointments.first.doctorName} — '
+                      'Next: Dr. ${_upcomingAppointments.first.doctorName}, '
                       '${DateFormat('MMM d').format(_upcomingAppointments.first.appointmentDate)}',
                       style: const TextStyle(fontSize: 13, color: Colors.white70),
                       overflow: TextOverflow.ellipsis,
@@ -507,6 +516,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     .push(MaterialPageRoute(
                         builder: (_) => const AppointmentsScreen()))
                     .then((_) => _loadData()),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildActionCard(
+                'My Doctors',
+                Icons.medical_services_outlined,
+                AppTheme.secondaryMint,
+                () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const ConnectDoctorScreen())),
               ),
             ),
           ],
@@ -668,7 +688,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             // Action button
             if (isTaken)
               Tooltip(
-                message: 'Undo — mark as not taken',
+                message: 'Undo: mark as not taken',
                 child: IconButton(
                   icon: const Icon(Icons.undo_rounded),
                   color: AppTheme.subtleGrey,

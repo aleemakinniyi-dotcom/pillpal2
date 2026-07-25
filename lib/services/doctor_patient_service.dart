@@ -1,0 +1,218 @@
+import 'dart:convert';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/doctor_notification.dart';
+import '../models/doctor_patient_connection.dart';
+import '../models/medication.dart';
+import '../models/user_profile.dart';
+
+class DoctorPatientService {
+  DoctorPatientService._();
+  static final instance = DoctorPatientService._();
+
+  SupabaseClient get _db => Supabase.instance.client;
+
+  // ── Doctor search ────────────────────────────────────────────
+
+  Future<List<UserProfile>> searchDoctors(String query) async {
+    final rows = await _db
+        .from('user_profiles')
+        .select()
+        .eq('role', 'doctor')
+        .or('name.ilike.%$query%,email.ilike.%$query%')
+        .limit(20);
+    return (rows as List).map((r) => UserProfile.fromJson(r)).toList();
+  }
+
+  // ── Connections ───────────────────────────────────────────────
+
+  /// Patient requests a connection to a doctor.
+  Future<void> requestConnection(String doctorId) async {
+    final patientId = _db.auth.currentUser!.id;
+    await _db.from('doctor_patient_connections').upsert({
+      'doctor_id': doctorId,
+      'patient_id': patientId,
+      'status': 'pending',
+      'updated_at': DateTime.now().toIso8601String(),
+    }, onConflict: 'doctor_id,patient_id');
+  }
+
+  /// Doctor accepts or removes a connection.
+  Future<void> updateConnectionStatus(String connectionId, String status) async {
+    await _db
+        .from('doctor_patient_connections')
+        .update({'status': status, 'updated_at': DateTime.now().toIso8601String()})
+        .eq('id', connectionId);
+  }
+
+  /// Patient removes their connection to a doctor.
+  Future<void> removeConnection(String connectionId) async {
+    await _db
+        .from('doctor_patient_connections')
+        .update({'status': 'removed', 'updated_at': DateTime.now().toIso8601String()})
+        .eq('id', connectionId);
+  }
+
+  /// Fetch all connections for the current patient (with doctor names).
+  Future<List<DoctorPatientConnection>> getPatientConnections() async {
+    final userId = _db.auth.currentUser!.id;
+    final rows = await _db
+        .from('doctor_patient_connections')
+        .select('*, doctor:user_profiles!doctor_id(name, email)')
+        .eq('patient_id', userId)
+        .neq('status', 'removed')
+        .order('created_at');
+    return (rows as List).map((r) => DoctorPatientConnection.fromJson(r)).toList();
+  }
+
+  /// Fetch all connections for the current doctor (with patient names).
+  Future<List<DoctorPatientConnection>> getDoctorConnections() async {
+    final userId = _db.auth.currentUser!.id;
+    final rows = await _db
+        .from('doctor_patient_connections')
+        .select('*, patient:user_profiles!patient_id(name, email)')
+        .eq('doctor_id', userId)
+        .neq('status', 'removed')
+        .order('created_at');
+    return (rows as List).map((r) => DoctorPatientConnection.fromJson(r)).toList();
+  }
+
+  // ── Patient medications (Supabase copy) ───────────────────────
+
+  /// Sync a patient's medications to Supabase so doctors can see them.
+  Future<void> syncMedications(List<Medication> medications) async {
+    if (medications.isEmpty) return;
+    final now = DateTime.now().toIso8601String();
+    final rows = medications.map((m) => {
+      'id': m.id,
+      'user_id': m.userId,
+      'name': m.name,
+      'dosage': m.dosage,
+      'type': m.type,
+      'schedule': m.schedule,
+      'reminder_times': jsonEncode(m.reminderTimes),
+      'start_date': m.startDate.toIso8601String(),
+      'end_date': m.endDate?.toIso8601String(),
+      'total_pills': m.totalPills,
+      'remaining_pills': m.remainingPills,
+      'notes': m.notes,
+      'status': m.status,
+      'prescribed_by': m.prescribedBy,
+      'created_at': m.createdAt.toIso8601String(),
+      'updated_at': now,
+    }).toList();
+    await _db.from('patient_medications').upsert(rows, onConflict: 'id');
+  }
+
+  /// Doctor fetches medications for one of their connected patients.
+  Future<List<Medication>> getPatientMedications(String patientId) async {
+    final rows = await _db
+        .from('patient_medications')
+        .select()
+        .eq('user_id', patientId)
+        .eq('status', 'active')
+        .order('created_at');
+    return (rows as List).map((r) => Medication.fromJson({
+      ...r,
+      'reminder_times': jsonDecode(r['reminder_times'] as String),
+    })).toList();
+  }
+
+  /// Doctor prescribes a medication directly to a patient.
+  Future<void> prescribeMedication(Medication medication) async {
+    final now = DateTime.now().toIso8601String();
+    await _db.from('patient_medications').insert({
+      'id': medication.id,
+      'user_id': medication.userId,
+      'name': medication.name,
+      'dosage': medication.dosage,
+      'type': medication.type,
+      'schedule': medication.schedule,
+      'reminder_times': jsonEncode(medication.reminderTimes),
+      'start_date': medication.startDate.toIso8601String(),
+      'end_date': medication.endDate?.toIso8601String(),
+      'total_pills': medication.totalPills,
+      'remaining_pills': medication.remainingPills,
+      'notes': medication.notes,
+      'status': 'active',
+      'prescribed_by': _db.auth.currentUser!.id,
+      'created_at': now,
+      'updated_at': now,
+    });
+  }
+
+  // ── Notifications ─────────────────────────────────────────────
+
+  /// Patient fires a notification to their doctor.
+  Future<void> notifyDoctor({
+    required String doctorId,
+    required String type,
+    required String message,
+    String? medicationId,
+  }) async {
+    final patientId = _db.auth.currentUser!.id;
+    await _db.from('doctor_notifications').insert({
+      'doctor_id': doctorId,
+      'patient_id': patientId,
+      'type': type,
+      'medication_id': medicationId,
+      'message': message,
+    });
+  }
+
+  /// Doctor fetches their unread notifications.
+  Future<List<DoctorNotification>> getDoctorNotifications() async {
+    final userId = _db.auth.currentUser!.id;
+    final rows = await _db
+        .from('doctor_notifications')
+        .select('*, patient:user_profiles!patient_id(name)')
+        .eq('doctor_id', userId)
+        .order('created_at', ascending: false)
+        .limit(50);
+    return (rows as List).map((r) => DoctorNotification.fromJson(r)).toList();
+  }
+
+  Future<void> markNotificationRead(String notificationId) async {
+    await _db
+        .from('doctor_notifications')
+        .update({'read': true})
+        .eq('id', notificationId);
+  }
+
+  /// Called whenever a patient's remaining_pills changes.
+  /// Sends a low-stock alert to all active doctors if pills <= threshold.
+  Future<void> checkAndNotifyLowStock(Medication medication) async {
+    final remaining = medication.remainingPills;
+    final total = medication.totalPills;
+    if (remaining == null || total == null || total == 0) return;
+
+    const threshold = 7; // notify when 7 or fewer pills remain
+    if (remaining > threshold) return;
+
+    final connections = await getPatientConnections();
+    final activeDoctors = connections.where((c) => c.status == 'active');
+    for (final conn in activeDoctors) {
+      await notifyDoctor(
+        doctorId: conn.doctorId,
+        type: 'low_stock',
+        medicationId: medication.id,
+        message:
+            '${medication.name}: $remaining pill${remaining == 1 ? '' : 's'} remaining.',
+      );
+    }
+  }
+
+  /// Called after N consecutive missed doses for a medication.
+  Future<void> notifyMissedDoses(Medication medication, int missedCount) async {
+    final connections = await getPatientConnections();
+    final activeDoctors = connections.where((c) => c.status == 'active');
+    for (final conn in activeDoctors) {
+      await notifyDoctor(
+        doctorId: conn.doctorId,
+        type: 'missed_doses',
+        medicationId: medication.id,
+        message:
+            '${medication.name}: $missedCount missed dose${missedCount == 1 ? '' : 's'} in a row.',
+      );
+    }
+  }
+}

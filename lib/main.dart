@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_setup_screen.dart';
+import 'screens/doctor_dashboard_screen.dart';
 import 'services/auth_service.dart';
 import 'services/database_service.dart';
 import 'services/notification_service.dart';
@@ -46,8 +47,8 @@ Future<void> _handleNotificationAction(NotificationResponse response) async {
       try {
         // Guard: Supabase.initialize throws if already initialized
         await Supabase.initialize(
-          url: 'https://litaznfqrralwjcjqjnq.supabase.co',
-          anonKey: 'sb_publishable_s1fPvYmUS6G_yGM-4642mg_0aCHTRZo',
+          url: 'https://dknbsyrtxixtsmamoubd.supabase.co',
+          anonKey: 'sb_publishable_9wZgG3d2d1odYiBIQG9bew_5I1AMyIP',
         );
       } catch (_) {
         // Already initialized — this is expected in the foreground case
@@ -104,8 +105,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'https://litaznfqrralwjcjqjnq.supabase.co',
-    anonKey: 'sb_publishable_s1fPvYmUS6G_yGM-4642mg_0aCHTRZo',
+    url: 'https://dknbsyrtxixtsmamoubd.supabase.co',
+    anonKey: 'sb_publishable_9wZgG3d2d1odYiBIQG9bew_5I1AMyIP',
   );
 
   await _loadSavedTheme();
@@ -195,7 +196,11 @@ class _AuthGateState extends State<AuthGate> {
                   }
 
                   if (profileSnapshot.hasData && profileSnapshot.data != null) {
-                    return const HomeScreen();
+                    // Route by role at the gate — avoids redirect loops in screens
+                    final profile = profileSnapshot.data!;
+                    return profile.isDoctor
+                        ? const DoctorDashboardScreen()
+                        : const HomeScreen();
                   } else {
                     return ProfileSetupScreen(
                       userId: user.id,

@@ -1,0 +1,333 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../core/theme/app_theme.dart';
+import '../core/utils/error_helper.dart';
+import '../models/doctor_notification.dart';
+import '../models/doctor_patient_connection.dart';
+import '../services/doctor_patient_service.dart';
+import 'patient_detail_screen.dart';
+
+class DoctorDashboardScreen extends StatefulWidget {
+  const DoctorDashboardScreen({super.key});
+
+  @override
+  State<DoctorDashboardScreen> createState() => _DoctorDashboardScreenState();
+}
+
+class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
+  final _service = DoctorPatientService.instance;
+
+  List<DoctorPatientConnection> _connections = [];
+  List<DoctorNotification> _notifications = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _isLoading = true);
+    try {
+      final results = await Future.wait([
+        _service.getDoctorConnections(),
+        _service.getDoctorNotifications(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _connections = results[0] as List<DoctorPatientConnection>;
+          _notifications = results[1] as List<DoctorNotification>;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ErrorHelper.friendly(e)),
+          backgroundColor: AppTheme.accentCoral,
+        ));
+      }
+    }
+  }
+
+  Future<void> _acceptConnection(DoctorPatientConnection conn) async {
+    try {
+      await _service.updateConnectionStatus(conn.id, 'active');
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ErrorHelper.friendly(e)),
+          backgroundColor: AppTheme.accentCoral,
+        ));
+      }
+    }
+  }
+
+  Future<void> _dismissNotification(DoctorNotification notif) async {
+    await _service.markNotificationRead(notif.id);
+    setState(() {
+      _notifications = _notifications
+          .map((n) => n.id == notif.id ? n.copyWith(read: true) : n)
+          .toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = _notifications.where((n) => !n.read).toList();
+    final active = _connections.where((c) => c.status == 'active').toList();
+    final pending = _connections.where((c) => c.status == 'pending').toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Patients'),
+        actions: [
+          if (unread.isNotEmpty)
+            Stack(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.notifications_outlined),
+                  onPressed: () => _showNotificationsSheet(unread),
+                ),
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Container(
+                    width: 16,
+                    height: 16,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.accentCoral,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        '${unread.length}',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.notifications_outlined),
+              onPressed: () => _showNotificationsSheet([]),
+            ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (pending.isNotEmpty) ...[
+                    Text('Pending Requests',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    ...pending.map((c) => _buildPendingCard(c)),
+                    const SizedBox(height: 24),
+                  ],
+                  Text('Active Patients',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  if (active.isEmpty)
+                    _buildEmpty()
+                  else
+                    ...active.map((c) => _buildPatientCard(c)),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildEmpty() {
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          children: [
+            Icon(Icons.people_outline, size: 48, color: AppTheme.subtleGrey),
+            const SizedBox(height: 12),
+            Text(
+              'No active patients yet.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(color: AppTheme.subtleGrey),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Patients connect to you by searching your name.',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPendingCard(DoctorPatientConnection conn) {
+    return Card(
+      elevation: 1,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+        title: Text(conn.patientName ?? 'Unknown Patient'),
+        subtitle: Text(conn.patientEmail ?? ''),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              onPressed: () => _acceptConnection(conn),
+              child: const Text('Accept'),
+            ),
+            TextButton(
+              onPressed: () async {
+                await _service.updateConnectionStatus(conn.id, 'removed');
+                await _load();
+              },
+              style: TextButton.styleFrom(foregroundColor: AppTheme.accentCoral),
+              child: const Text('Decline'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPatientCard(DoctorPatientConnection conn) {
+    return Card(
+      elevation: 2,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(
+              builder: (_) => PatientDetailScreen(connection: conn),
+            ))
+            .then((_) => _load()),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.12),
+                child: Text(
+                  (conn.patientName ?? '?')[0].toUpperCase(),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryBlue,
+                      fontSize: 18),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(conn.patientName ?? 'Unknown',
+                        style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(conn.patientEmail ?? '',
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppTheme.subtleGrey),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showNotificationsSheet(List<DoctorNotification> unread) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.5,
+        maxChildSize: 0.85,
+        builder: (_, controller) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Alerts',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  if (unread.isNotEmpty)
+                    TextButton(
+                      onPressed: () async {
+                        for (final n in unread) {
+                          await _dismissNotification(n);
+                        }
+                        if (mounted) Navigator.pop(context);
+                      },
+                      child: const Text('Mark all read'),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: unread.isEmpty
+                  ? Center(
+                      child: Text('No new alerts.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: AppTheme.subtleGrey)),
+                    )
+                  : ListView.separated(
+                      controller: controller,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: unread.length,
+                      separatorBuilder: (context, index) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final n = unread[i];
+                        return ListTile(
+                          leading: Icon(
+                            n.type == 'low_stock'
+                                ? Icons.medication_outlined
+                                : Icons.warning_amber_rounded,
+                            color: n.type == 'low_stock'
+                                ? AppTheme.warningAmber
+                                : AppTheme.accentCoral,
+                          ),
+                          title: Text(n.patientName ?? 'Patient'),
+                          subtitle: Text(n.message),
+                          trailing: Text(
+                            DateFormat('MMM d').format(n.createdAt),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          onTap: () => _dismissNotification(n),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

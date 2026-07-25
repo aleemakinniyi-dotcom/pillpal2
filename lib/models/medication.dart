@@ -13,6 +13,7 @@ class Medication {
   final String? prescriptionImagePath;
   final String? notes;
   final String status;
+  final String? prescribedBy; // doctor user id, null if self-entered
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -31,9 +32,12 @@ class Medication {
     this.prescriptionImagePath,
     this.notes,
     this.status = 'active',
+    this.prescribedBy,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  bool get isPrescribed => prescribedBy != null;
 
   Map<String, dynamic> toJson() {
     return {
@@ -51,6 +55,7 @@ class Medication {
       'prescription_image_path': prescriptionImagePath,
       'notes': notes,
       'status': status,
+      'prescribed_by': prescribedBy,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -72,6 +77,7 @@ class Medication {
       prescriptionImagePath: json['prescription_image_path'] as String?,
       notes: json['notes'] as String?,
       status: json['status'] as String? ?? 'active',
+      prescribedBy: json['prescribed_by'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -92,6 +98,7 @@ class Medication {
     String? prescriptionImagePath,
     String? notes,
     String? status,
+    String? prescribedBy,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -110,6 +117,7 @@ class Medication {
       prescriptionImagePath: prescriptionImagePath ?? this.prescriptionImagePath,
       notes: notes ?? this.notes,
       status: status ?? this.status,
+      prescribedBy: prescribedBy ?? this.prescribedBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
