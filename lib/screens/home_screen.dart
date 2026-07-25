@@ -112,6 +112,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // Best-effort background checks; failures never block the home screen
       _checkMissedDoses(medications, monthLogs).catchError((_) {});
       _checkRefillResolutions().catchError((_) {});
+
+      // Push local state up on every load. The app lifecycle observer
+      // reloads on resume, so anything logged offline syncs as soon as
+      // the app is opened with a connection again.
+      _dpService.syncMedications(medications).catchError((_) {});
+      _syncLogsToCloud(userId);
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -699,23 +705,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
           child: Column(
             children: [
-              Icon(icon, color: color, size: 26),
-              const SizedBox(height: 6),
-              // FittedBox scales the label down a touch if needed so it
-              // never wraps to a second line on narrow screens.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 11,
+              Icon(icon, color: color, size: 32),
+              const SizedBox(height: 8),
+              // Row + Flexible + FittedBox: the label is laid out on a
+              // single line and scales down if the card is ever too
+              // narrow. It can never break onto a second line.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        softWrap: false,
                       ),
-                  maxLines: 1,
-                ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

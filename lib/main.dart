@@ -192,9 +192,26 @@ class _AuthGateState extends State<AuthGate> {
   Future<UserProfile?> _getProfileFor(String userId) {
     if (_profileFuture == null || _lastUserId != userId) {
       _lastUserId = userId;
-      _profileFuture = _authService.getUserProfile(userId);
+      _profileFuture = _fetchProfileWithOfflineFallback(userId);
     }
     return _profileFuture!;
+  }
+
+  Future<UserProfile?> _fetchProfileWithOfflineFallback(String userId) async {
+    final remote = await _authService.getUserProfile(userId);
+    if (remote != null) {
+      // Keep the local copy fresh so future offline starts route correctly
+      DatabaseService.instance.saveUserProfile(remote).catchError((_) {});
+      return remote;
+    }
+    // Remote null means either no profile OR offline. Fall back to the
+    // local copy so a returning user without a connection still lands on
+    // their home screen instead of profile setup.
+    try {
+      return await DatabaseService.instance.getUserProfile(userId);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
