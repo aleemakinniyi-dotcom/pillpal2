@@ -121,10 +121,12 @@ void main() async {
   await NotificationService.instance.init(
     onForegroundResponse: (response) async {
       await _handleNotificationAction(response);
-      // Body tap — bring app to HomeScreen
+      // Body tap — rebuild on AuthGate so role routing and the auth
+      // listener stay intact (doctors land on their dashboard, and a
+      // later sign-out still works).
       if (response.actionId == null) {
         navigatorKey.currentState?.pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          MaterialPageRoute(builder: (_) => const AuthGate()),
           (route) => false,
         );
       }

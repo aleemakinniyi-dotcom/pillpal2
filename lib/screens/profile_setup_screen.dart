@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/error_helper.dart';
 import '../models/user_profile.dart';
+import '../main.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
-import 'home_screen.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   final String userId;
@@ -72,8 +72,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       if (mounted) setState(() => _isLoading = false);
     }
     if (mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      profileRefreshTick.value++;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthGate()),
+        (route) => false,
       );
     }
   }
@@ -118,8 +120,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       await _dbService.saveUserProfile(profile);
 
       if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+        // Fresh AuthGate: routes doctors to their dashboard, patients to
+        // home, and keeps the auth listener alive for later sign-out.
+        profileRefreshTick.value++;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AuthGate()),
+          (route) => false,
         );
       }
     } catch (e) {

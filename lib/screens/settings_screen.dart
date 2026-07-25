@@ -512,12 +512,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true) return;
 
     await _authService.signOut();
-    // Pop back to root (AuthGate). AuthGate's auth stream picks up the
-    // sign-out event and renders LoginScreen — no need to push it manually.
-    // Pushing LoginScreen and removing all routes would destroy AuthGate,
-    // making subsequent sign-in unable to navigate away from LoginScreen.
+    // Rebuild the stack with a fresh AuthGate as root. Several flows
+    // (profile setup, notification taps) replace the original root route,
+    // so popping to root is not guaranteed to land on a live AuthGate.
     if (mounted) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthGate()),
+        (route) => false,
+      );
     }
   }
 
