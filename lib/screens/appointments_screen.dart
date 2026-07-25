@@ -93,10 +93,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text(isEditing ? 'Edit Appointment' : 'Add Appointment'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 if (_connectedDoctors.isNotEmpty) ...[
                   Align(
                     alignment: Alignment.centerLeft,
@@ -200,7 +203,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     prefixIcon: Icon(Icons.note),
                   ),
                 ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -321,8 +325,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Appointment'),
-        content: const Text(
-            'Are you sure you want to delete this appointment?'),
+        content: const SizedBox(
+          width: double.maxFinite,
+          child: Text('Are you sure you want to delete this appointment?'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

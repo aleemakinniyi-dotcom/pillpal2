@@ -83,8 +83,10 @@ class _MedicationsListScreenState extends State<MedicationsListScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Medication'),
-        content:
-            Text('Are you sure you want to delete ${medication.name}?'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Text('Are you sure you want to delete ${medication.name}?'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

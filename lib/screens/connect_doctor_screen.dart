@@ -89,8 +89,11 @@ class _ConnectDoctorScreenState extends State<ConnectDoctorScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Remove Doctor?'),
-        content: Text(
-            '${conn.doctorName ?? "This doctor"} will no longer see your data.'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Text(
+              '${conn.doctorName ?? "This doctor"} will no longer see your data.'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),

@@ -401,8 +401,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Restore from Cloud'),
-        content: const Text(
-            'This will overwrite your local data with the cloud backup. Continue?'),
+        content: const SizedBox(
+          width: double.maxFinite,
+          child: Text(
+              'This will overwrite your local data with the cloud backup. Continue?'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -455,8 +458,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Clear All Data'),
-        content: const Text(
-            'This will permanently delete all your local data. This cannot be undone.'),
+        content: const SizedBox(
+          width: double.maxFinite,
+          child: Text(
+              'This will permanently delete all your local data. This cannot be undone.'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -496,7 +502,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Sign Out'),
-        content: const Text('Are you sure you want to sign out?'),
+        content: const SizedBox(
+          width: double.maxFinite,
+          child: Text('Are you sure you want to sign out?'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -533,14 +542,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(toDoctor ? 'Switch to Doctor Mode?' : 'Switch to Patient Mode?'),
-        content: Text(toDoctor
-            ? 'You will see the doctor dashboard with your patients and alerts. '
-                'Your personal medication data is kept safe and will return when '
-                'you switch back.'
-            : 'You will see the patient home screen with medications and reminders. '
-                'Your patient connections are kept safe and will return when you '
-                'switch back. While in patient mode, new patients cannot find you '
-                'in doctor search.'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Text(toDoctor
+              ? 'You will see the doctor dashboard with your patients and alerts. '
+                  'Your personal medication data is kept safe and will return when '
+                  'you switch back.'
+              : 'You will see the patient home screen with medications and reminders. '
+                  'Your patient connections are kept safe and will return when you '
+                  'switch back. While in patient mode, new patients cannot find you '
+                  'in doctor search.'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),

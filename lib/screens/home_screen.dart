@@ -298,11 +298,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         icon: const Icon(Icons.emergency_outlined,
             color: AppTheme.accentCoral, size: 40),
         title: const Text('Send Emergency Alert?'),
-        content: const Text(
-            'All your connected doctors will be alerted immediately, along '
-            'with your emergency contact details.\n\n'
-            'If this is a life-threatening emergency, also call your local '
-            'emergency number.'),
+        content: const SizedBox(
+          width: double.maxFinite,
+          child: Text(
+              'All your connected doctors will be alerted immediately, along '
+              'with your emergency contact details.\n\n'
+              'If this is a life-threatening emergency, also call your local '
+              'emergency number.'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -465,7 +468,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Undo Dose?'),
-        content: Text('Mark "${medication.name}" as not taken yet for today?'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child:
+              Text('Mark "${medication.name}" as not taken yet for today?'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),

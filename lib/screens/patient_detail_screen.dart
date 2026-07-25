@@ -75,9 +75,12 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Remove Patient?'),
-        content: Text(
-          'You will no longer have access to '
-          '${widget.connection.patientName ?? "this patient"}\'s data.',
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Text(
+            'You will no longer have access to '
+            '${widget.connection.patientName ?? "this patient"}\'s data.',
+          ),
         ),
         actions: [
           TextButton(
@@ -542,8 +545,11 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('${actionLabel[0].toUpperCase()}${actionLabel.substring(1)} ${med.name}?'),
-        content: Text(
-            'The change will apply in the patient\'s app the next time they open it.'),
+        content: const SizedBox(
+          width: double.maxFinite,
+          child: Text(
+              'The change will apply in the patient\'s app the next time they open it.'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
