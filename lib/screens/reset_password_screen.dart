@@ -74,10 +74,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final newPassword = _newPasswordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
-    if (code.length != 6) {
+    // Length is a Supabase project setting (6 to 10), so do not assume one.
+    if (code.length < 6 || code.length > 10) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter the 6-digit code'),
+          content: Text('Please enter the full code from your email'),
           backgroundColor: AppTheme.warningAmber,
         ),
       );
@@ -194,7 +195,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   const SizedBox(height: 8),
                   Text(
                     _codeSent
-                        ? 'We sent a 6-digit code to $_sentToEmail'
+                        ? 'We sent a reset code to $_sentToEmail'
                         : "Enter your email and we'll send you a reset code",
                     style: Theme.of(context)
                         .textTheme
@@ -277,17 +278,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           keyboardType: TextInputType.number,
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(6),
+            LengthLimitingTextInputFormatter(10),
           ],
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                letterSpacing: 12,
+                letterSpacing: 8,
                 fontWeight: FontWeight.bold,
               ),
           decoration: InputDecoration(
-            hintText: '000000',
             hintStyle: TextStyle(
-              letterSpacing: 12,
+              letterSpacing: 8,
               color: AppTheme.subtleGrey.withValues(alpha: 0.4),
             ),
             labelText: 'Reset Code',

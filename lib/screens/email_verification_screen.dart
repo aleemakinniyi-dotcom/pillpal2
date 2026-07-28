@@ -55,10 +55,12 @@ class _EmailVerificationScreenState
 
   Future<void> _handleVerify() async {
     final code = _otpController.text.trim();
-    if (code.length != 6) {
+    // Supabase's OTP length is a project setting (6 to 10), so accept any
+    // code in that range rather than hard-coding one length here.
+    if (code.length < 6 || code.length > 10) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter the 6-digit code'),
+          content: Text('Please enter the full code from your email'),
           backgroundColor: AppTheme.warningAmber,
         ),
       );
@@ -202,7 +204,7 @@ class _EmailVerificationScreenState
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'We sent a 6-digit code to',
+                    'We sent a verification code to',
                     style: Theme.of(context).textTheme.bodyLarge,
                     textAlign: TextAlign.center,
                   ),
@@ -232,28 +234,27 @@ class _EmailVerificationScreenState
                             keyboardType: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(6),
+                              LengthLimitingTextInputFormatter(10),
                             ],
                             textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme
                                 .headlineMedium
                                 ?.copyWith(
-                                  letterSpacing: 12,
+                                  letterSpacing: 8,
                                   fontWeight: FontWeight.bold,
                                 ),
                             decoration: InputDecoration(
-                              hintText: '000000',
                               hintStyle: TextStyle(
-                                letterSpacing: 12,
+                                letterSpacing: 8,
                                 color: AppTheme.subtleGrey
                                     .withValues(alpha: 0.4),
                               ),
                               labelText: 'Verification Code',
                             ),
-                            onChanged: (v) {
-                              if (v.length == 6 && !_isVerifying) _handleVerify();
-                            },
+                            // No auto-submit: the code length depends on a
+                            // server setting, so submitting at a guessed
+                            // length would waste a verification attempt.
                           ),
                           const SizedBox(height: 24),
                           SizedBox(
