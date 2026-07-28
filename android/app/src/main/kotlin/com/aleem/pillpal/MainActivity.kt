@@ -1,4 +1,4 @@
-package com.example.pillpal
+﻿package com.aleem.pillpal
 
 import io.flutter.embedding.android.FlutterActivity
 
