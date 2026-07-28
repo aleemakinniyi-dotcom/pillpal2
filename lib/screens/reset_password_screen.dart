@@ -85,10 +85,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       return;
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Password must be at least 6 characters'),
+          content: Text('Password must be at least 8 characters'),
           backgroundColor: AppTheme.warningAmber,
         ),
       );

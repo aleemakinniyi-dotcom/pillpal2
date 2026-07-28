@@ -193,6 +193,7 @@ class _SignupScreenState extends State<SignupScreen> {
                               obscureText: _obscurePassword,
                               decoration: InputDecoration(
                                 labelText: 'Password',
+                                helperText: 'At least 8 characters',
                                 prefixIcon:
                                     const Icon(Icons.lock_outline),
                                 suffixIcon: IconButton(
@@ -208,8 +209,10 @@ class _SignupScreenState extends State<SignupScreen> {
                                 if (value == null || value.isEmpty) {
                                   return 'Please enter a password';
                                 }
-                                if (value.length < 6) {
-                                  return 'Password must be at least 6 characters';
+                                // Matches the minimum enforced by Supabase,
+                                // so the user is told before the round trip.
+                                if (value.length < 8) {
+                                  return 'Password must be at least 8 characters';
                                 }
                                 return null;
                               },
