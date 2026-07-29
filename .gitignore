@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Slide generation tooling
+slides/node_modules/
+slides/package-lock.json
+slides/*.pdf
+slides/shots/

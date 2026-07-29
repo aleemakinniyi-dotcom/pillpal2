@@ -1,0 +1,413 @@
+===============================================================================
+PILLPAL PROJECT DEFENCE: PRESENTER BRIEFING
+Akinniyi Aleem Akinrinola  |  2021005229
+Supervisor: Prof. J. O. Emuoyibofarhe   HOD: Prof. O. T. Adedeji
+===============================================================================
+
+READ SECTION 4 BEFORE ANYTHING ELSE.
+
+Section 4 lists things the project does NOT do. If you claim any of them and a
+lecturer asks you to show it, you will not be able to. Everything in section 3
+is real, working, and safe to claim.
+
+Each slide also has speaker notes already written into the file. In PowerPoint,
+click "Slide Show", then "Presenter View", and you will see them on your screen
+while the audience sees only the slide.
+
+
+===============================================================================
+1. BEFORE YOU WALK IN
+===============================================================================
+
+[ ] Open PillPal_Defence.pptx once and click through all 12 slides so nothing
+    surprises you.
+[ ] Read section 3 (what we built) and section 4 (what we did not build).
+[ ] Read section 6 (likely questions). Those are the ones you will get.
+[ ] If you plan to demo live, read section 7 first. There is a known risk.
+[ ] Have the app installed on a phone as a backup, in case a laptop demo fails.
+
+The one sentence version of your project, if someone stops you in the corridor:
+
+  "It is a mobile app that reminds patients to take their medication, tracks
+   whether they actually take it, and lets their doctor see that record,
+   prescribe remotely, and get alerted when the patient runs low or starts
+   missing doses."
+
+
+===============================================================================
+2. WHAT TO SAY ON EACH SLIDE
+===============================================================================
+
+SLIDE 1: TITLE
+  Say your name, matric number, and the project title. Name your supervisor.
+  Keep it to about fifteen seconds. Do not read the whole slide aloud.
+
+SLIDE 2: PROJECT OVERVIEW
+  "PillPal does four things: it reminds, it records, it analyses, and it
+   connects the patient to their doctor."
+  Then walk the four numbered points. The panel on the right is just scale:
+  two user roles, seven cloud tables, twenty nine source files, four alert
+  types. Do not dwell on it.
+
+SLIDE 3: INTRODUCTION
+  Lead with the fifty percent figure. "Around half of patients with chronic
+  conditions do not take medication as prescribed."
+  Then the three points: it is not deliberate, the doctor cannot see it, and a
+  phone is already in the patient's pocket.
+
+SLIDE 4: PROBLEM STATEMENT
+  Four failures. Pill organisers cannot remind. Calendar apps track nothing
+  useful. Doctors have no visibility between appointments. Nobody is warned
+  when supply runs out.
+
+SLIDE 5: AIM AND OBJECTIVES
+  Read the aim from the dark box, then say "nine objectives support that aim"
+  and point at the grid. Do not read all nine aloud. If pressed, highlight
+  number nine: enforcing access rules in the database rather than the app.
+
+  NOTE: the written documentation lists twelve objectives because some are
+  split more finely there. The slide shows nine consolidated ones. If a
+  lecturer has the document and notices, say the slide groups related
+  objectives together. Do not say "twelve" while nine are on screen.
+
+SLIDE 6: RESEARCH METHODOLOGY
+  "Development was iterative. Each cycle produced working software that was
+   tested before the next feature started."
+  Then name the tools: Flutter for the app, Supabase for the backend, SQLite
+  for local storage, GitHub Actions to deploy database changes automatically.
+
+SLIDE 7: SYSTEM ARCHITECTURE
+  Three layers: presentation, application, data. The important sentence:
+  "The data layer is split. SQLite on the phone is the source of truth, so the
+   app works with no internet. Supabase provides backup and the channel
+   between doctor and patient."
+  Then read the key principle box on the right. It is the strongest technical
+  point in the whole deck.
+
+SLIDE 8: IMPLEMENTATION, THE PATIENT
+  Six features. Pick three and describe them properly rather than listing all
+  six quickly. Reminders, adherence analytics, and offline operation are the
+  most convincing.
+
+SLIDE 9: IMPLEMENTATION, CARE COORDINATION
+  Four stages: connect, monitor, intervene, respond. Flag the asymmetry in
+  stage one because it sets up the next slide: "patients search for doctors by
+  name, but doctors can only find a patient by an exact username."
+  Then the emergency alert box at the bottom.
+
+SLIDE 10: SECURITY AND PRIVACY  ** YOUR BEST SLIDE **
+  Slow down here. This is a design decision with reasoning behind it, which is
+  what separates a good defence from a feature list.
+
+  "If doctors could search patients freely, anyone could register as a doctor
+   and browse a directory of real patients. The fact that someone uses a
+   medical app is itself sensitive data under Nigeria's NDPR, and under GDPR
+   and HIPAA internationally. So we separated browsing from lookup. Doctors are
+   semi public professionals, so patients can search them by name. Patients are
+   only findable by an exact username they choose to share. No partial matches,
+   one result maximum, and only a doctor account can even call that function."
+
+SLIDE 11: RESULTS AND FINDINGS
+  The four numbers, then the outcomes list. The strongest one to say out loud:
+  "We tested the access control by calling the API directly with real login
+   credentials, not just through the app interface, and confirmed a doctor
+   cannot reach the data of a patient they are not connected to."
+
+SLIDE 12: CONCLUSION AND RECOMMENDATIONS
+  Conclusion on the left, recommendations on the right. Then stop and invite
+  questions. Do not trail off.
+
+
+===============================================================================
+3. WHAT WE ACTUALLY BUILT  (safe to claim, all of this works)
+===============================================================================
+
+ACCOUNTS AND SECURITY
+  - Sign up with email and password, verified by a code sent to the email.
+  - Password reset by emailed code.
+  - Choice of patient or doctor account at setup, switchable later in Settings.
+  - Every account gets a unique username, so two people with the same name are
+    still distinguishable.
+  - Row Level Security on every cloud table. Access rules are enforced by the
+    database itself, so they apply even to someone calling the API directly.
+
+PATIENT SIDE
+  - Add, edit, pause, resume and complete medications, with dosage, type,
+    schedule, pill count, notes and an optional prescription photo.
+  - Reminders for daily, weekly and every other day schedules.
+  - Two reminder styles: normal notification, or a full screen alarm that wakes
+    the phone screen.
+  - "Mark as Taken" and "Snooze 10 minutes" buttons directly on the
+    notification, working from the lock screen.
+  - Reminders survive the phone being restarted.
+  - One tap dose logging with an undo option.
+  - Adherence rate over seven and thirty days, a streak counter, a history
+    calendar, and a weekly trend chart.
+  - Appointments with automatic reminders 24 hours and 1 hour before.
+  - Works fully offline. Syncs when the connection returns.
+  - Full data backup to the cloud and restore.
+  - Light, dark and automatic themes.
+  - Profile photo upload.
+  - Emergency button that alerts all connected doctors with the patient's
+    emergency contact details.
+
+DOCTOR SIDE
+  - Dashboard listing all connected patients.
+  - Connection requests in both directions, always requiring the other party
+    to accept. Either side can end a connection at any time.
+  - Per patient view: their medications, remaining pill counts, medical
+    information, allergies, emergency contact.
+  - Per patient adherence statistics: thirty day adherence rate, streak,
+    missed dose count, and a recent activity list.
+  - Private clinical notes on each patient.
+  - Prescribe a medication straight into the patient's app.
+  - Pause, resume or discontinue a patient's medication remotely. The patient's
+    reminders update automatically.
+  - Refill requests from patients, with approve or deny buttons.
+  - Alert feed with four types: low stock, missed doses, appointment booked,
+    and emergency.
+  - Settings to choose which alert types to receive.
+
+ENGINEERING
+  - One codebase producing both Android and iOS builds.
+  - Database schema managed as ten versioned migration files, deployed
+    automatically by GitHub Actions on every push.
+  - Release APK built with code obfuscation, split by processor architecture.
+
+
+===============================================================================
+4. WHAT WE DID NOT BUILD  ** DO NOT CLAIM ANY OF THIS **
+===============================================================================
+
+If asked about any of these, the honest answer is "that is future work", and
+every one of them is already written into the Limitations section of the
+document. Saying "we did not do that, it is listed as future work" is a strong
+answer. Pretending otherwise is how a defence goes wrong.
+
+1. DOCTOR IDENTITY IS NOT VERIFIED.
+   Anyone signing up can select "doctor". There is no check against a medical
+   register. This is the single most likely question. See section 6.
+
+2. ALERTS ARE NOT REAL TIME PUSH NOTIFICATIONS.
+   A doctor sees alerts when they next OPEN the app. If their app is closed,
+   nothing reaches their phone. Real push would need Firebase Cloud Messaging,
+   which we did not implement.
+   Do NOT say "the doctor is notified instantly" or "gets a push notification".
+   DO say "the alert appears on their dashboard the next time they open the app".
+
+3. THE EMERGENCY BUTTON DOES NOT CALL ANYONE.
+   It does not dial emergency services, does not send SMS, and does not use
+   GPS or location. It posts an alert into the doctor's app, containing the
+   emergency contact details the patient saved. Because of point 2, the doctor
+   only sees it when they open the app.
+   Always describe it as an addition to calling emergency services, never a
+   replacement.
+
+4. THE LOCAL DATABASE IS NOT ENCRYPTED.
+   It relies on Android's normal app sandbox. Encryption at rest is future work.
+
+5. THERE IS NO MULTI DEVICE SYNC FOR PATIENTS.
+   If a patient uses two phones, they do not stay in sync. The cloud copy
+   exists for backup and for doctor visibility, not as full replication.
+
+6. THERE IS NO CHAT OR MESSAGING between doctor and patient.
+
+7. THERE ARE NO AUTOMATED UNIT TESTS.
+   Testing was: static code analysis, direct API testing of the access rules,
+   a structured line by line code review, and manual end to end testing.
+   Do NOT say "we wrote unit tests" or "we have test coverage".
+   DO say "we verified the access control by calling the API directly with real
+   credentials, and carried out a structured code audit".
+
+8. IT IS NOT ON THE PLAY STORE.
+   It installs by sideloading the APK file. It is signed with a debug key.
+
+9. iOS WAS NOT TESTED ON A REAL iPHONE.
+   The code supports iOS and is written for it, but it has only ever run on
+   Android. Say "it is built from a single codebase that targets both, and the
+   iOS specific configuration is done, but testing was carried out on Android".
+   Do NOT say "it works on iPhone" as though you have seen it.
+
+10. ALARM MODE BEHAVES DIFFERENTLY ON iOS.
+    Apple does not let apps wake the screen the way Android does. On iPhone it
+    would be a high priority alert with sound, not a full screen alarm.
+
+11. ADHERENCE IS SELF REPORTED.
+    The app records a missed dose when no log exists. It cannot tell the
+    difference between a dose that was skipped and one that was taken but never
+    recorded. This is a genuine limitation of any app like this.
+
+12. NO REAL PATIENTS OR CLINIC TRIAL.
+    It has not been used with real patients. There is no data on whether it
+    actually improves adherence in practice. That is the first recommendation
+    on the last slide.
+
+13. THE PILL COUNT IS MANUAL.
+    The app counts down as doses are logged and the patient updates the number
+    after a refill. There is no pharmacy integration and no automatic ordering.
+
+
+===============================================================================
+5. NUMBERS YOU MIGHT BE ASKED, AND THE CORRECT ANSWERS
+===============================================================================
+
+  Cloud database tables ................. 7
+  Database migration files .............. 10
+  Dart source files ..................... 29
+  Objectives on the slide ............... 9  (12 in the written document)
+  Alert types ........................... 4  (low stock, missed doses,
+                                              appointment, emergency)
+  Low stock alert threshold ............. 7 doses or fewer
+  Missed dose alert trigger ............. 2 or more consecutive days with no
+                                          dose logged
+  Appointment reminders ................. 24 hours before, and 1 hour before
+  Adherence windows ..................... 7 days and 30 days
+  Minimum password length ............... 8 characters
+  Verification code length .............. 6 digits
+
+If you are unsure of a number, say "I would have to check the document rather
+than guess". That is always better than inventing one.
+
+
+===============================================================================
+6. QUESTIONS YOU WILL PROBABLY BE ASKED
+===============================================================================
+
+Q: "How do you know the person registering as a doctor is really a doctor?"
+   THE MOST LIKELY QUESTION. Answer honestly and turn it into a strength:
+   "We do not verify it, and that is a known limitation listed in the document.
+    Because of that, we designed the privacy model so the damage is limited. A
+    fake doctor account cannot browse or search for patients at all. It can only
+    reach a patient who has personally accepted them, and that patient can
+    disconnect at any time. Proper verification against a medical register is
+    the first item in our recommendations."
+
+Q: "What stops a doctor seeing a patient who is not theirs?"
+   "The database itself. Every table has Row Level Security, so PostgreSQL
+    checks on every single query whether an active connection exists between
+    that doctor and that patient. It is not enforced in the app code, so it
+    cannot be bypassed by anyone calling the API directly. We tested exactly
+    that with real credentials."
+
+Q: "Why did you store data on the phone instead of the cloud?"
+   "So the app keeps working without internet. A patient should still be able
+    to see their medications and log a dose in a clinic with no reception. The
+    cloud is used for backup and to share data with the doctor."
+
+Q: "What happens if the patient has no internet?"
+   "Everything on the patient side keeps working. Reminders, logging doses,
+    adding medications, viewing history. The sync to the doctor happens the
+    next time the app opens with a connection."
+
+Q: "How does the reminder work if the app is closed?"
+   "Reminders are scheduled with the Android alarm system, not by the app
+    running in the background. They fire even when the app is closed, and they
+    are rescheduled automatically after the phone restarts."
+
+Q: "Why Flutter?"
+   "One codebase for both Android and iOS, which halves the development effort,
+    and it gives good performance because it compiles to native code."
+
+Q: "What was the hardest part?"
+   Pick a real one. Good honest answers:
+   - Getting reminders to fire at the correct local time. Naive implementations
+     schedule in UTC, so reminders fire hours off for anyone outside UTC. We
+     resolve the device timezone explicitly before scheduling anything.
+   - Designing the doctor and patient permissions so a doctor sees exactly what
+     they should and nothing more.
+
+Q: "Is the data secure?"
+   "In transit and in the cloud, yes. Access is enforced by the database, and
+    authentication uses verified email with signed tokens. On the phone itself,
+    the database relies on the Android app sandbox and is not separately
+    encrypted, which we list as future work."
+
+Q: "Can a patient stop a doctor seeing their data?"
+   "Yes, at any time, from the My Doctors screen. Access is revoked
+    immediately because the database checks the connection on every query."
+
+Q: "What would you do differently or add next?"
+   Use the recommendations on slide 12: verify doctor credentials, add real
+   push notifications, encrypt the local database, run a clinic pilot, and
+   extend it to caregivers so a relative can help an elderly patient.
+
+
+===============================================================================
+7. IF YOU ARE ASKED TO DEMONSTRATE
+===============================================================================
+
+WARNING: the app was seen to freeze once on the emulator during testing, with
+an "app is not responding" message. It has not been fully fixed. Because of
+that:
+
+  - Prefer showing it on a real phone rather than an emulator.
+  - Open the app and let it fully load BEFORE you start presenting, so it is
+    already warm.
+  - If it freezes, do not panic. Say "let me restart it" and carry on talking.
+    Reopening it clears the problem.
+
+A SAFE DEMO ORDER, about two minutes:
+
+  1. Show the patient home screen. Point out today's medications, the streak
+     and the adherence percentage.
+  2. Tap a medication as taken. Point out the pill count going down.
+  3. Open the medications list, show one medication's schedule and reminder
+     times.
+  4. Open Adherence and show the calendar and the chart.
+  5. Go to Settings and show the switch between patient mode and doctor mode.
+  6. In doctor mode, open a patient and show their adherence statistics and
+     their medication list.
+
+DO NOT demo live unless it is asked for. Do not attempt to demo email signup,
+because it depends on the internet in the room and on the email arriving.
+
+
+===============================================================================
+8. PHRASES TO AVOID, AND WHAT TO SAY INSTEAD
+===============================================================================
+
+  AVOID: "The doctor gets an instant push notification."
+  SAY:   "The alert appears on the doctor's dashboard when they open the app."
+
+  AVOID: "The emergency button alerts emergency services."
+  SAY:   "It alerts the patient's connected doctors and includes their
+          emergency contact details. It is meant to work alongside calling
+          emergency services, not replace it."
+
+  AVOID: "We wrote unit tests."
+  SAY:   "We tested with static analysis, direct API testing of the security
+          rules, a structured code audit, and manual end to end testing."
+
+  AVOID: "It is on the Play Store" or "it is published".
+  SAY:   "It is packaged as a release APK, ready to install."
+
+  AVOID: "It works on iPhone."
+  SAY:   "It is built for both platforms from one codebase, with the iOS
+          configuration in place, but testing was done on Android."
+
+  AVOID: "The system detects if the patient is lying about taking medication."
+  SAY:   "Adherence is based on what the patient records, which is a
+          limitation we acknowledge in the document."
+
+  AVOID: Guessing a number you are unsure about.
+  SAY:   "I would need to check the document rather than guess."
+
+
+===============================================================================
+9. IF YOU GET STUCK
+===============================================================================
+
+Three sentences that always work and are always true:
+
+  "That is a good question. It is not something we implemented, and it is
+   listed as future work in the document."
+
+  "I would rather check the document than give you a wrong figure."
+
+  "The design decision there was to prioritise the patient's control over their
+   own data, even where that made the doctor's workflow less convenient."
+
+Never invent a feature to satisfy a question. A limitation you can explain
+clearly is worth more marks than a claim you cannot back up.
+
+===============================================================================

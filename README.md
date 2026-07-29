@@ -4,8 +4,11 @@
 
 | | |
 |---|---|
-| **Author** | Aleem |
-| **Supervisor** | Prof. O. T. Adedeji |
+| **Author** | Akinniyi Aleem Akinrinola |
+| **Matriculation Number** | 2021005229 |
+| **Supervisor** | Prof. J. O. Emuoyibofarhe |
+| **Head of Department** | Prof. O. T. Adedeji |
+| **Department** | Information System |
 | **Institution** | Ladoke Akintola University of Technology (LAUTECH) |
 | **Version** | 2.0.0 |
 | **Platforms** | Android and iOS (single Flutter codebase) |
